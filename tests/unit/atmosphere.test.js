@@ -29,6 +29,7 @@ const css = await readFile(path.join(root, 'public', 'static', 'atmosphere.css')
 const shell = await readFile(path.join(root, 'src', 'shell.ts'), 'utf8')
 const sw = await readFile(path.join(root, 'public', 'sw.js'), 'utf8')
 const ui = await readFile(path.join(root, 'src', 'client', 'ui', 'atmosphere.js'), 'utf8')
+const imageLoader = await readFile(path.join(root, 'src', 'client', 'ui', 'image-preload.js'), 'utf8')
 const dashboard = await readFile(path.join(root, 'src', 'client', 'views', 'dashboard.js'), 'utf8')
 
 /* ------------------------------------------------------------------ engine */
@@ -175,8 +176,9 @@ test('the palette has no generic SaaS blue or neon in the accent family', () => 
 test('loading a photograph never blocks: the small file paints first', () => {
   assert.match(ui, /imageSmall/, 'the layer starts on the small file')
   assert.match(ui, /upgradeLayer/, 'and upgrades to full size after decode')
-  assert.match(ui, /requestIdleCallback|setTimeout\(fn, 900\)/, 'the neighbour is warmed off the critical path')
-  assert.match(ui, /preload\s*\n?\s*\.decode\(\)/, 'decode happens before the swap')
+  assert.match(ui, /warmImagesWhenIdle/, 'the neighbour is warmed off the critical path')
+  assert.match(imageLoader, /requestIdleCallback|setTimeout\(fn, 900\)/)
+  assert.match(imageLoader, /image\.decode\(\)/, 'decode happens before the swap')
 })
 
 test('the manual selector is a real radiogroup with arrow keys', () => {

@@ -53,7 +53,7 @@ export function dayPart(now = new Date()) {
 export function salutationOf(state) {
   const raw = state?.settings?.salutation
   const clean = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, 40) : ''
-  return clean || 'Sir'
+  return clean
 }
 
 /** The person the briefing speaks to: a chosen name, otherwise the salutation. */
@@ -65,7 +65,9 @@ export function addresseeOf(state) {
 
 /** `Good evening, Sir.` — time aware, never a generic hello. */
 export function greetingLine(state, now = new Date()) {
-  return `${PART_GREETING[dayPart(now)]}, ${addresseeOf(state)}.`
+  const greeting = PART_GREETING[dayPart(now)]
+  const addressee = addresseeOf(state)
+  return addressee ? `${greeting}, ${addressee}.` : `${greeting}.`
 }
 
 export function leadLine(now = new Date()) {

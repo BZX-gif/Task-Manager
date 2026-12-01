@@ -6,7 +6,7 @@ import { formatDuration, minutesOfDay, toHHMM } from '../lib/dates.js'
 import { activeMission, activeTimetable, timetableSlot } from '../lib/missions.js'
 import { protectedConflicts } from '../lib/protected.js'
 import { computeDueReminders } from '../lib/reminders.js'
-import { closeModal, confirmDialog, escapeHtml, openModal, qsa, toast, qs } from '../core/dom.js'
+import { closeModal, confirmDialog, escapeHtml, formFeedback, openModal, qsa, toast, qs } from '../core/dom.js'
 import { commit, currentDayKey, minutesNow, state, statsFor, syncScoreHistory } from '../core/store.js'
 import { categoryColor, categoryName, categoryOptions, emptyState } from './shared.js'
 import { openRecoveryModal } from './planner.js'
@@ -251,7 +251,7 @@ export function openBlockModal(id = null) {
         const duration = Number(box.querySelector('#block-duration').value) || 60
         const cat = box.querySelector('#block-cat').value
         if (!title || !time) {
-          toast('Title and start time are required', 'error')
+          formFeedback(box, 'Title and start time are required')
           return
         }
         const conflicts = protectedConflicts(

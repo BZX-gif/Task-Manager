@@ -3,8 +3,8 @@
 
    The Command Center keeps its villa (and its three times of day). Everywhere
    else the application opens into a different room of the same house: the
-   penthouse at sunrise, the mountain study, the coast, the studio, the terrace,
-   the night study, the hotel lounge and the writing room.
+   morning desk, the mountain study, the coastal path, the studio, the terrace,
+   the night study, the briefing desk and the writing room.
 
    This module is pure: it maps a route to a photograph and supplies the
    editorial copy for that room. Nothing here writes to the store, so the same
@@ -29,11 +29,11 @@ export const SCENES = [
     index: '02',
     view: 'day',
     name: 'My Day',
-    place: 'The penthouse · first light over the city',
-    light: 'Sunrise',
+    place: 'The morning desk · first light',
+    light: 'Warm morning light',
     welcome: 'A fresh beginning. Choose three things and let the morning do the rest.',
-    image: '/assets/atmospheres/myday/penthouse-sunrise.webp',
-    imageSmall: '/assets/atmospheres/myday/penthouse-sunrise-sm.webp',
+    image: '/assets/atmospheres/myday/morning-desk.webp',
+    imageSmall: '/assets/atmospheres/myday/morning-desk-sm.webp',
   },
   {
     id: 'missions',
@@ -51,11 +51,11 @@ export const SCENES = [
     index: '04',
     view: 'goals',
     name: 'Goals',
-    place: 'The coastal villa · horizon over the sea',
-    light: 'Open daylight',
+    place: 'The coastal path · a view to the horizon',
+    light: 'Golden coastal light',
     welcome: 'The horizon is the point. Name what you are becoming, then give it a shape.',
-    image: '/assets/atmospheres/goals/coastal-villa.webp',
-    imageSmall: '/assets/atmospheres/goals/coastal-villa-sm.webp',
+    image: '/assets/atmospheres/goals/coastal-path.webp',
+    imageSmall: '/assets/atmospheres/goals/coastal-path-sm.webp',
   },
   {
     id: 'projects',
@@ -95,11 +95,11 @@ export const SCENES = [
     index: '08',
     view: 'paper',
     name: 'Daily Briefing',
-    place: 'The hotel lounge · morning service',
-    light: 'Early sunlight',
+    place: 'The writing desk · a clear page',
+    light: 'Warm desk light',
     welcome: 'Your private briefing, prepared from your own work. Nothing invented, nothing hidden.',
-    image: '/assets/atmospheres/briefing/hotel-lounge-morning.webp',
-    imageSmall: '/assets/atmospheres/briefing/hotel-lounge-morning-sm.webp',
+    image: '/assets/atmospheres/briefing/writing-desk.webp',
+    imageSmall: '/assets/atmospheres/briefing/writing-desk-sm.webp',
   },
   {
     id: 'writing',

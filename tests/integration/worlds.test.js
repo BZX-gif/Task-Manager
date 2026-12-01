@@ -41,9 +41,14 @@ before(async () => {
   seed.settings = { ...DEFAULT_SETTINGS, ...seed.settings, userName: 'Asha', salutation: 'Sir', atmosphere: 'auto' }
   seed.tasks = [
     { id: 'w1', title: 'Review the coastal brief', date: key, time: '09:30', priority: 'high', estimateMinutes: 60, done: false, createdAt: Date.now() },
-    { id: 'w2', title: 'Prepare the site notes', date: key, priority: 'medium', estimateMinutes: 30, done: true, createdAt: Date.now() },
+    { id: 'w2', title: 'Prepare the site notes', date: key, priority: 'low', estimateMinutes: 30, done: true, createdAt: Date.now() },
   ]
   seed.top3 = { [key]: ['w1'] }
+  seed.schedule.days[key] = [{ id: 'block1', time: '09:30', title: 'Review the coastal brief', duration: 60, taskId: 'w1', priority: 'medium' }]
+  seed.journal = {
+    [key]: { note: 'A useful day', updatedAt: Date.now() },
+    '2025-01-01': { note: 'A previous entry', updatedAt: Date.now() },
+  }
   window.localStorage.setItem('kcc_state_v1', JSON.stringify(seed))
   window.eval(bundle)
   await settle(500)
@@ -69,13 +74,13 @@ test('the shell carries the PAPER identity and the same glass navigation everywh
 
 test('each named section paints its own photograph and one active layer', async () => {
   const rooms = {
-    day: ['day', 'penthouse-sunrise-sm.webp'],
+    day: ['day', 'morning-desk-sm.webp'],
     tasks: ['missions', 'mountain-workspace-sm.webp'],
-    goals: ['goals', 'coastal-villa-sm.webp'],
+    goals: ['goals', 'coastal-path-sm.webp'],
     projects: ['projects', 'creative-studio-sm.webp'],
     calendar: ['terrace', 'resort-terrace-sm.webp'],
     focus: ['study', 'private-study-night-sm.webp'],
-    paper: ['lounge', 'hotel-lounge-morning-sm.webp'],
+    paper: ['lounge', 'writing-desk-sm.webp'],
     rituals: ['garden', 'discipline-garden-sm.webp'],
   }
   const seen = new Set()
@@ -93,13 +98,13 @@ test('each named section paints its own photograph and one active layer', async 
 
 test('the navigation rail shows the same world in its own glass frame', async () => {
   const rooms = {
-    day: ['My Day', 'penthouse-sunrise-sm.webp'],
+    day: ['My Day', 'morning-desk-sm.webp'],
     tasks: ['Missions', 'mountain-workspace-sm.webp'],
-    goals: ['Goals', 'coastal-villa-sm.webp'],
+    goals: ['Goals', 'coastal-path-sm.webp'],
     projects: ['Projects', 'creative-studio-sm.webp'],
     calendar: ['Calendar & Schedule', 'resort-terrace-sm.webp'],
     focus: ['Focus', 'private-study-night-sm.webp'],
-    paper: ['Daily Briefing', 'hotel-lounge-morning-sm.webp'],
+    paper: ['Daily Briefing', 'writing-desk-sm.webp'],
     rituals: ['Rituals', 'discipline-garden-sm.webp'],
   }
   for (const [route, [name, asset]] of Object.entries(rooms)) {
@@ -123,13 +128,25 @@ test('every chapter has its own editorial opening with figures from real data', 
     const hero = section.querySelector('.scene-hero')
     assert.ok(hero, `${route} opens with a scene hero`)
     assert.ok(hero.querySelector('.eyebrow'), `${route} has a chapter mark`)
-    assert.ok(hero.querySelector('h1')?.textContent.trim(), `${route} has a large title`)
-    assert.ok(hero.querySelector('.scene-welcome p')?.textContent.trim().length > 20, `${route} has its own welcome line`)
-    assert.ok(hero.querySelector('.scene-place strong'), `${route} names its room`)
+    assert.ok(hero.querySelector('h1')?.textContent.trim(), `${route} has a title`)
+    assert.ok(hero.querySelector('.scene-lede')?.textContent.trim().length > 10, `${route} has contextual copy`)
+    assert.equal(hero.querySelector('.scene-place'), null, `${route} puts actions before room decoration`)
     const facts = [...hero.querySelectorAll('.scene-facts dd')].map((n) => n.textContent.trim())
     assert.ok(facts.length >= 2, `${route} shows real figures`)
     for (const fact of facts) assert.ok(/^[\d—–/]/u.test(fact) || /[A-Za-z]/.test(fact), `${route} renders a readable figure`)
   }
+})
+
+test('journal facts count date-keyed entries and the mission owns its priority', async () => {
+  await visit('journal')
+  const entryFact = [...$$('#view-journal .scene-facts > div')].find((node) => node.querySelector('dt')?.textContent === 'Entries')
+  assert.equal(entryFact?.querySelector('dd')?.textContent, '2')
+  await visit('dashboard')
+  const priorityFact = [...$$('#view-dashboard .atmo-fact')].find((node) => node.querySelector('.atmo-fact-label')?.textContent === 'Priority')
+  assert.match(priorityFact?.textContent || '', /High/, 'linked mission priority wins over a block default')
+  await visit('day')
+  const lowRow = [...$$('#view-day .priority-row')].find((node) => node.textContent.includes('Prepare the site notes'))
+  assert.match(lowRow?.textContent || '', /Low priority/, 'low priority is not mislabeled medium')
 })
 
 test('an environment change never takes a working feature with it', async () => {

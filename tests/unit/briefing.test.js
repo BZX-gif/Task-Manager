@@ -75,10 +75,11 @@ test('the briefing greets by salutation and time of day', () => {
   assert.ok(leadLine(at(9)).length > 10)
 })
 
-test('a chosen name wins, a blank salutation still falls back to Sir', () => {
+test('a chosen name wins; an empty address stays neutral, while saved salutations are preserved', () => {
   const named = stateWith({ settings: { salutation: '', userName: '  Asha  ', focus: { targetMinutes: 180 } } })
-  assert.equal(salutationOf(named), 'Sir')
+  assert.equal(salutationOf(named), '')
   assert.equal(greetingLine(named, at(9)), 'Good morning, Asha.')
+  assert.equal(greetingLine(stateWith({ settings: {} }), at(9)), 'Good morning.')
   assert.equal(salutationOf(stateWith({ settings: { salutation: '   Boss   ' } })), 'Boss')
 })
 

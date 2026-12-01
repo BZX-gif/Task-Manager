@@ -14,14 +14,16 @@
 
 import { escapeHtml } from '../core/dom.js'
 import { currentDayKey, state } from '../core/store.js'
-import { formatDuration } from '../lib/dates.js'
+import { formatDuration, isValidKey } from '../lib/dates.js'
 import { sessionTotals } from '../lib/focus.js'
 import { scheduleFor } from '../lib/planner.js'
 import { isSceneId, sceneForView, sceneImage, sceneInfo, SCENE_IDS } from '../lib/scenes.js'
 import { ritualOverview } from '../lib/rituals.js'
+import { preloadImage, shouldUpgradePhoto, warmImagesWhenIdle } from './image-preload.js'
 
 const ROOT = () => (typeof document === 'undefined' ? null : document.documentElement)
-const CURRENT = { id: 'villa', view: 'dashboard', warmed: new Set() }
+const CURRENT = { id: 'villa', view: 'dashboard' }
+let resizeBound = false
 
 function layerId(id) {
   return `scene-${id}`
@@ -40,42 +42,39 @@ export function ensureSceneLayers() {
     else document.body.prepend(wrap)
   }
   if (wrap.querySelector('.scene-layer')) return wrap
-  wrap.insertAdjacentHTML('beforeend', SCENE_IDS.map((id) => {
-    const image = sceneImage(id)
-    return `<div class="scene-layer" id="${layerId(id)}" data-scene-layer="${id}" style="background-image:url('${image.imageSmall}')"></div>`
-  }).join(''))
+  // Inactive rooms have no background URL until visited. The shell's static
+  // frame provides the first paint without eagerly fetching all nine rooms.
+  wrap.insertAdjacentHTML('beforeend', SCENE_IDS.map((id) =>
+    `<div class="scene-layer" id="${layerId(id)}" data-scene-layer="${id}"></div>`,
+  ).join(''))
+  if (!resizeBound && typeof window !== 'undefined') {
+    resizeBound = true
+    let timer
+    window.addEventListener('resize', () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { if (CURRENT.id !== 'villa') upgradeLayer(CURRENT.id) }, 150)
+    }, { passive: true })
+  }
   return wrap
 }
 
-/** Decode the full frame before fading it over the small one. */
+/** Decode a full frame before replacing the already-painted preview. */
 function upgradeLayer(id) {
   const layer = document.getElementById(layerId(id))
-  if (!layer || CURRENT.warmed.has(id)) return Promise.resolve()
-  CURRENT.warmed.add(id)
+  if (!layer || !shouldUpgradePhoto()) return Promise.resolve()
   const info = sceneImage(id)
-  const apply = () => {
-    if (layer.isConnected) layer.style.backgroundImage = `url('${info.image}')`
-  }
-  const preload = new Image()
-  preload.decoding = 'async'
-  preload.src = info.image
-  if (typeof preload.decode === 'function') return preload.decode().then(apply).catch(apply)
-  return new Promise((resolve) => {
-    preload.onload = () => { apply(); resolve() }
-    preload.onerror = () => resolve()
+  if (layer.style.backgroundImage.includes(info.image)) return Promise.resolve()
+  return preloadImage(info.image).then((loaded) => {
+    if (loaded && layer.isConnected) layer.style.backgroundImage = `url('${info.image}')`
   })
 }
 
-/** Warm the neighbouring rooms off the critical path. */
+/** Warm small previews only; this must not suppress a later full upgrade. */
 function warmNeighbours(id) {
   const index = SCENE_IDS.indexOf(id)
   if (index < 0) return
   for (const next of [SCENE_IDS[(index + 1) % SCENE_IDS.length], SCENE_IDS[(index + 2) % SCENE_IDS.length]]) {
-    if (CURRENT.warmed.has(next)) continue
-    const image = new Image()
-    image.decoding = 'async'
-    image.src = sceneImage(next).imageSmall
-    CURRENT.warmed.add(next)
+    preloadImage(sceneImage(next).imageSmall)
   }
 }
 
@@ -121,10 +120,13 @@ export function setScene(view, { initial = false } = {}) {
   }
   for (const layer of document.querySelectorAll('#scene .scene-layer')) {
     if (!(layer instanceof HTMLElement)) continue
-    layer.classList.toggle('is-active', layer.dataset.sceneLayer === id)
+    const active = layer.dataset.sceneLayer === id
+    if (active && !layer.style.backgroundImage) layer.style.backgroundImage = `url('${sceneImage(id).imageSmall}')`
+    layer.classList.toggle('is-active', active)
   }
   const paint = () => {
-    upgradeLayer(id).then(() => warmNeighbours(id))
+    upgradeLayer(id)
+    warmImagesWhenIdle(() => warmNeighbours(id))
   }
   if (initial || typeof requestAnimationFrame !== 'function') paint()
   else requestAnimationFrame(() => setTimeout(paint, 40))
@@ -152,7 +154,8 @@ function sceneFacts(id) {
   const goals = state?.goals || []
   const projects = state?.projects || []
   const milestones = goals.reduce((sum, goal) => sum + count(goal.milestones || [], (m) => m.done), 0)
-  const entries = count(state?.journal?.entries || state?.journal || [], (entry) => !!entry?.dateKey || !!entry?.date)
+  // Journal entries are keyed by date; the entry itself does not carry it.
+  const entries = Object.entries(state?.journal || {}).filter(([day, entry]) => isValidKey(day) && !!entry).length
   const rituals = ritualOverview(state?.rituals, today, { days: 60 })
   const map = {
     villa: [['Today', String(doneToday)], ['Open', String(open)]],
@@ -179,7 +182,6 @@ export function sceneHero({ eyebrow = '', title = '', lede = '', actions = '' } 
   const scene = isSceneId(id) ? sceneInfo(id) : sceneInfo('villa')
   const facts = sceneFacts(scene.id)
   return `<header class="page-heading paper-header scene-hero" data-scene-hero>
-    <div class="scene-hero-wash" aria-hidden="true"></div>
     <div class="scene-hero-main">
       <div class="scene-hero-mark">
         <span class="scene-index" aria-hidden="true">${scene.index}</span>
@@ -188,16 +190,8 @@ export function sceneHero({ eyebrow = '', title = '', lede = '', actions = '' } 
       </div>
       <h1>${title}</h1>
       <p class="scene-lede">${escapeHtml(lede || scene.welcome)}</p>
-      <div class="scene-welcome"><span aria-hidden="true">✦</span><p>${escapeHtml(scene.welcome)}</p></div>
-    </div>
-    <aside class="scene-hero-aside">
-      <div class="scene-place">
-        <span>Your environment</span>
-        <strong>${escapeHtml(scene.place)}</strong>
-        <small>${escapeHtml(scene.light)}</small>
-      </div>
       <dl class="scene-facts">${facts.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>
-      ${actions ? `<div class="heading-actions">${actions}</div>` : ''}
-    </aside>
+    </div>
+    ${actions ? `<div class="heading-actions scene-hero-actions">${actions}</div>` : ''}
   </header>`
 }

@@ -12,7 +12,7 @@
    ------------------------------------------------------------------------- */
 
 import { formatDuration, minutesOfDay, toHHMM } from './dates.js'
-import { appliesOn, normalizeBlock, unprotectedMinutes } from './protected.js'
+import { intervalsForDay, unprotectedMinutes } from './protected.js'
 
 export const MIN_BLOCK_MINUTES = 20
 export const DEFAULT_BUFFER_MINUTES = 5
@@ -23,15 +23,7 @@ export const DEFAULT_BUFFER_MINUTES = 5
  */
 export function buildBlockers(upcoming = [], protectedBlocks = [], todayKey = null) {
   const intervals = upcoming.map((b) => /** @type {[number, number]} */ ([b.start, b.start + b.duration]))
-  for (const raw of protectedBlocks) {
-    const block = normalizeBlock(raw)
-    if (todayKey && !appliesOn(block, todayKey)) continue
-    if (block.wraps) {
-      intervals.push([block.start, 1440], [0, block.end])
-    } else {
-      intervals.push([block.start, block.end])
-    }
-  }
+  for (const block of protectedBlocks) intervals.push(...intervalsForDay(block, todayKey))
   return intervals.sort((a, b) => a[0] - b[0])
 }
 

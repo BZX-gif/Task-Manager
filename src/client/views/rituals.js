@@ -13,7 +13,7 @@
    ------------------------------------------------------------------------- */
 
 import { state, commit, currentDayKey } from '../core/store.js'
-import { closeModal, confirmDialog, escapeHtml, openModal, qsa, qs, toast } from '../core/dom.js'
+import { closeModal, confirmDialog, escapeHtml, formFeedback, openModal, qsa, qs, scrollToNode, toast } from '../core/dom.js'
 import { addDays, weekdayOf } from '../lib/dates.js'
 import { uid } from '../lib/state.js'
 import {
@@ -459,9 +459,9 @@ function openRitualEditor(id = null) {
         event.preventDefault()
         const values = handle.read()
         if (!values.title) {
-          toast('Give the rule a name first — even three words is enough.', 'error')
           const titleField = /** @type {any} */ (box.querySelector('#ritual-title'))
           if (titleField && typeof titleField.focus === 'function') titleField.focus()
+          formFeedback(box, 'Give the rule a name first — even three words is enough.', titleField)
           return
         }
         commit((draft) => {
@@ -644,8 +644,9 @@ export function renderRituals() {
   qsa(section, '[data-ritual-new]').forEach((button) => button.addEventListener('click', () => openRitualEditor(null)))
   qs(section, '[data-ritual-jump]')?.addEventListener('click', () => {
     /** @type {any} */ const target = section.querySelector('#ritual-today')
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    /** @type {any} */ (target?.querySelector('[data-ritual-tick]'))?.focus()
+    scrollToNode(target, { behavior: 'smooth', block: 'start' })
+    const tick = target?.querySelector('[data-ritual-tick]')
+    tick?.focus({ preventScroll: true })
   })
   qs(section, '[data-ritual-days]')?.addEventListener('click', () => {
     if (rituals.length) openRitualDetail(rituals[0].id)

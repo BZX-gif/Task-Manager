@@ -87,7 +87,8 @@ test('the page is a real chapter: routed, painted and named', () => {
   const hero = view().querySelector('.scene-hero')
   assert.ok(hero, 'it opens with the shared scene hero')
   assert.match(hero.querySelector('h1').textContent, /The rules you keep/i)
-  assert.ok(hero.querySelector('.scene-place strong').textContent.includes('garden room'), 'it names its own room')
+  assert.ok(hero.querySelector('.scene-lede')?.textContent.trim(), 'it gives the chapter a useful introduction')
+  assert.ok(hero.querySelector('.scene-facts'), 'the opening reports the user’s actual ritual figures')
 })
 
 test('today is a ledger: every due rule has one tick, and the ring agrees', () => {

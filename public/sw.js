@@ -7,21 +7,22 @@
    • /api/* is never cached — AI responses must always be live.
    ------------------------------------------------------------------------- */
 
-const VERSION = 'v6-1-0'
+const VERSION = 'v6-2-0'
 const SHELL_CACHE = `cc-shell-${VERSION}`
 const ASSET_CACHE = `cc-assets-${VERSION}`
 
 const SHELL_ASSETS = [
   '/',
   '/static/atmosphere.css',
+  '/static/paper.css',
   '/static/worlds.css',
-  '/assets/atmospheres/myday/penthouse-sunrise-sm.webp',
+  '/assets/atmospheres/myday/morning-desk-sm.webp',
   '/assets/atmospheres/missions/mountain-workspace-sm.webp',
-  '/assets/atmospheres/goals/coastal-villa-sm.webp',
+  '/assets/atmospheres/goals/coastal-path-sm.webp',
   '/assets/atmospheres/projects/creative-studio-sm.webp',
   '/assets/atmospheres/calendar/resort-terrace-sm.webp',
   '/assets/atmospheres/focus/private-study-night-sm.webp',
-  '/assets/atmospheres/briefing/hotel-lounge-morning-sm.webp',
+  '/assets/atmospheres/briefing/writing-desk-sm.webp',
   '/assets/atmospheres/journal/writing-room-sm.webp',
   '/assets/atmospheres/rituals/discipline-garden-sm.webp',
   '/assets/atmospheres/navigation/gallery-corridor-sm.webp',
@@ -64,7 +65,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys()
-      await Promise.all(keys.filter((key) => key !== SHELL_CACHE && key !== ASSET_CACHE).map((key) => caches.delete(key)))
+      // Only retire our own old caches; other apps may share this origin.
+      await Promise.all(keys.filter((key) => (key.startsWith('cc-shell-') || key.startsWith('cc-assets-')) && key !== SHELL_CACHE && key !== ASSET_CACHE).map((key) => caches.delete(key)))
       await self.clients.claim()
     })(),
   )

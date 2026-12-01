@@ -1,6 +1,6 @@
 import { state, currentDayKey, commit } from '../core/store.js'
 import { saveDay } from '../core/actions.js'
-import { closeModal, escapeHtml, openModal, confirmDialog, toast } from '../core/dom.js'
+import { closeModal, escapeHtml, formFeedback, openModal, confirmDialog } from '../core/dom.js'
 import { addDays, formatDuration, formatKeyLabel, minutesOfDay, toHHMM } from '../lib/dates.js'
 import { proposeDay, recoveryProposal, scheduleFor, scheduleConflicts, itemDone } from '../lib/planner.js'
 import { uid } from '../lib/state.js'
@@ -14,11 +14,11 @@ export function openDayPlanner({date=currentDayKey()}={}) {
     box.querySelector('form').addEventListener('submit',(e)=>{
       e.preventDefault()
       const day=box.querySelector('#plan-date').value, from=box.querySelector('#plan-start').value, until=box.querySelector('#plan-end').value, goalId=box.querySelector('#plan-goal').value||null
-      if(minutesOfDay(until)<=minutesOfDay(from)){toast('Your available time needs to end after it starts.','error');return}
+      if(minutesOfDay(until)<=minutesOfDay(from)){formFeedback(box,'Your available time needs to end after it starts.');return}
       const chosen=new Set([...box.querySelectorAll('[data-plan-task]:checked')].map((b)=>b.dataset.planTask))
       const existing=candidates.filter((t)=>chosen.has(t.id))
       const fresh=box.querySelector('#plan-tasks').value.split('\n').map((line)=>line.trim()).filter(Boolean).slice(0,40).map((line)=>{const parts=line.split('|');const duration=Number(parts[1]?.replace(/[^\d.]/g,''));return{id:null,title:parts[0].trim().slice(0,200),estimateMinutes:Math.max(5,Math.min(600,duration||state.settings.defaultTaskMinutes)),priority:'medium',goalId,isNew:true}}).filter((t)=>t.title)
-      if(!existing.length&&!fresh.length){toast('Add at least one mission to plan.','info');return}
+      if(!existing.length&&!fresh.length){formFeedback(box,'Add at least one mission to plan.');return}
       const fixed=scheduleFor(state,day).filter((b)=>!chosen.has(b.taskId))
       const result=proposeDay({tasks:[...existing,...fresh],start:from,end:until,date:day,breakMinutes:Number(box.querySelector('#plan-break').value),breakEvery:90,fixedBlocks:fixed,protectedBlocks:state.settings.protectedTime})
       showProposal({day,plan:result,fixed,existing,fresh,recovery:false})
@@ -33,8 +33,8 @@ function showProposal({day,plan,fixed,existing=[],fresh=[],recovery=false}) {
     const readRows=()=>[...box.querySelectorAll('[data-proposal-row]')].map((row,i)=>({...rows[i],title:row.querySelector('[data-proposal-title]').value.trim(),time:row.querySelector('[data-proposal-time]').value,duration:Number(row.querySelector('[data-proposal-duration]').value),include:row.querySelector('[data-proposal-include]').checked})).filter((t)=>t.include)
     box.querySelector('[data-apply]').addEventListener('click',async()=>{
       const selected=readRows()
-      if(!selected.length){toast('Choose at least one mission, or cancel to keep your current plan.','info');return}
-      if(selected.some((t)=>!t.title||!Number.isFinite(t.duration)||t.duration<5||t.duration>600||(!t.deferred&&!t.time))){toast('Each scheduled mission needs a title, start time and 5–600 minute duration.','error');return}
+      if(!selected.length){formFeedback(box,'Choose at least one mission, or cancel to keep your current plan.');return}
+      if(selected.some((t)=>!t.title||!Number.isFinite(t.duration)||t.duration<5||t.duration>600||(!t.deferred&&!t.time))){formFeedback(box,'Each scheduled mission needs a title, start time and 5–600 minute duration.');return}
       const newBlocks=selected.filter((t)=>!t.deferred).map((t)=>{const linkedId=t.taskId||(!t.isNew&&state.tasks.some((x)=>x.id===t.id)?t.id:null);return {id:t.isNew&&!linkedId?`task:new:${selected.indexOf(t)}`:linkedId?`task:${linkedId}`:t.id,title:t.title,time:t.time,duration:t.duration,cat:t.cat||null,priority:t.priority||'medium',goalId:t.goalId||null,projectId:t.projectId||null,milestoneId:t.milestoneId||null,kind:t.kind==='break'?'break':'mission',status:'planned',flexible:!t.protected,protected:!!t.protected,taskId:linkedId,sourceId:t.sourceId||linkedId||null}})
       const conflicts=scheduleConflicts([...fixed,...newBlocks],state.settings.protectedTime,day)
       if(conflicts.length&&!await confirmDialog({title:'This plan has an overlap.',message:`${conflicts[0].label}. Adjust the times, or explicitly keep both commitments. No protected window will be deleted.`,confirmText:'Keep both commitments'}))return

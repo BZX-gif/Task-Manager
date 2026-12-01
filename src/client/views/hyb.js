@@ -6,7 +6,7 @@
    the honest list of plans that are still waiting for a day.
    ------------------------------------------------------------------------- */
 
-import { escapeHtml, qs, qsa, toast } from '../core/dom.js'
+import { escapeHtml, formFeedback, qs, qsa, toast } from '../core/dom.js'
 import { commit, currentDayKey, state } from '../core/store.js'
 import {
   addHybPlan,
@@ -496,8 +496,8 @@ function bindStudio(section, today, stats) {
     event.preventDefault()
     const parsed = parseHybInput(String(input.value || '').trim(), { todayKey: today, categories: state.categories })
     if (!parsed.title) {
-      toast('Give the plan a name first.', 'info')
       input.focus()
+      formFeedback(form, 'Give the plan a name first.')
       return
     }
     addHybPlan({

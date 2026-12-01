@@ -25,7 +25,7 @@ import { buildWorkspaceContext } from '../lib/paper/context.js'
 import { generateAlerts, generateRecommendations } from '../lib/paper/recommendations.js'
 import { goalHealthAll } from '../lib/paper/reasoning.js'
 import { updateClockAndGreeting } from '../ui/chrome.js'
-import { intentionFor, salutationOf } from '../lib/briefing.js'
+import { intentionFor, addresseeOf } from '../lib/briefing.js'
 import { entryFor, saveEntry } from '../lib/journal.js'
 import { atmosphereSwitch, syncSwitchState } from '../ui/atmosphere.js'
 import { atmosphereInfo, resolveAtmosphere, splitGreeting } from '../lib/atmosphere.js'
@@ -86,7 +86,8 @@ function scoreCopy(stats, hasData) {
 /** The at-a-glance hero copy: greeting, context and today's intention. */
 function heroBlock({ now, stats, command, salute, intention, openTasks }) {
   const atmosphereId = resolveAtmosphere(state.settings.atmosphere, now)
-  const { part, name } = splitGreeting(`${atmosphereInfo(atmosphereId).greeting}, ${salute}`)
+  const greeting = atmosphereInfo(atmosphereId).greeting
+  const { part, name } = splitGreeting(salute ? `${greeting}, ${salute}` : `${greeting}.`)
   const opened = stats.tasksPlanned + (stats.blocksElapsed || 0)
   const lead = command
     ? `${escapeHtml(atmosphereInfo(atmosphereId).note)} ${openTasks.length ? `${openTasks.length} mission${openTasks.length === 1 ? '' : 's'} still open today.` : 'Everything on today’s list is done.'}`
@@ -98,7 +99,7 @@ function heroBlock({ now, stats, command, salute, intention, openTasks }) {
   return `<header class="atmo-hero">
     <div class="atmo-hero-main">
       <p class="eyebrow">${escapeHtml(atmosphereInfo(atmosphereId).label)} in the villa</p>
-      <h1 class="atmo-greeting" id="overview-greeting"><span class="greeting-part">${escapeHtml(part)}</span><span class="greeting-name">${escapeHtml(name.replace(/\.$/, ''))}</span><span class="greeting-punctuation sr-only">.</span></h1>
+      <h1 class="atmo-greeting" id="overview-greeting"><span class="greeting-part">${escapeHtml(part)}</span><span class="greeting-name">${escapeHtml(name.replace(/\.$/, ''))}</span><span class="greeting-punctuation sr-only">${name ? '.' : ''}</span></h1>
       <p class="atmo-lead">${lead}</p>
       <button class="atmo-intention${intention ? ' is-set' : ' is-empty'}" type="button" data-common="briefing" aria-label="${intention ? `Today’s intention: ${escapeHtml(intention)}. Open the briefing to edit` : 'Set today’s intention'}">
         <span class="atmo-intention-label">Intention</span>
@@ -145,7 +146,7 @@ function todayPanel({ stats, top3, adherence, focusTarget, consistentDays }) {
       <div class="progress-track"><div class="progress-fill" style="width:${adherence == null ? 0 : adherence}%"></div></div>
     </div>
     <p class="atmo-priority-note">${top3.total ? `${top3.done} of ${top3.total} priorities done. <span>${top3.done === top3.total ? 'A clean sweep — well held.' : 'The most important thing still has your name on it.'}</span>` : `<span>Choose up to three priorities</span> and the day will have a centre of gravity.`}</p>
-    <div class="metric-strip metric-strip-sr" aria-label="Today’s numbers">
+    <div class="metric-strip metric-strip-sr" role="group" aria-label="Today’s numbers">
       ${metric('missions','Missions completed',`${stats.tasksDone}<small>/${stats.tasksPlanned}</small>`,`${Math.max(0, stats.tasksPlanned - stats.tasksDone)} remaining today`)}
       ${metric('focus','Focused time',formatDuration(stats.focusedMinutes),`${Math.min(100, Math.round((stats.focusedMinutes / focusTarget) * 100))}% of your daily intention`)}
       ${metric('calendar','Schedule adherence',adherence == null ? '—' : `${adherence}<small>%</small>`,`${stats.blocksDone} of ${stats.blocksElapsed} elapsed blocks`)}
@@ -463,10 +464,12 @@ export function renderDashboard() {
   let current = null
   let source = null
   if (active) { current = active; source = 'active' }
-  else if (priority?.time) { current = blocks.find((b) => b.taskId === priority.id) || null; source = top3Ids.includes(priority.id) ? 'top3' : 'priority' }
+  else if (priority?.time) { current = blocks.find((b) => b.taskId === priority.id) || priority; source = top3Ids.includes(priority.id) ? 'top3' : 'priority' }
   else if (next) { current = next; source = 'next' }
   else if (priority) { current = priority; source = top3Ids.includes(priority.id) ? 'top3' : 'task' }
-  const linkedTask = current?.taskId ? state.tasks.find((t) => t.id === current.taskId) : current && !current.time && current.estimateMinutes ? current : null
+  const linkedTask = current?.taskId
+    ? state.tasks.find((t) => t.id === current.taskId)
+    : state.tasks.find((t) => t.id === current?.id)
   const command = current ? {
     title: linkedTask?.title || current.title,
     id: linkedTask?.id || current.taskId || current.id,
@@ -475,7 +478,9 @@ export function renderDashboard() {
     time: current.time,
     duration: current.duration || current.estimateMinutes,
     cat: current.cat,
-    priority: current.priority,
+    // A linked mission owns its priority; a schedule block can have its own
+    // stale/default value even while the mission has been updated.
+    priority: linkedTask?.priority || current.priority,
     goalId: current.goalId || linkedTask?.goalId,
     projectId: current.projectId || linkedTask?.projectId,
     source,
@@ -493,7 +498,7 @@ export function renderDashboard() {
   const week = Array.from({ length: 7 }, (_, i) => statsFor(addDays(today, i - 6), { now }))
   const focusTarget = state.settings.focus.targetMinutes || 180
   const adherence = stats.blocksElapsed ? Math.round(stats.adherence * 100) : null
-  const salute = salutationOf(state)
+  const salute = addresseeOf(state)
   const intention = intentionFor(state, today)
   const paperCtx = buildWorkspaceContext(state, { now })
   const alerts = generateAlerts(state, paperCtx)
@@ -625,7 +630,7 @@ export function renderDashboard() {
   updateClockAndGreeting()
 }
 
-export function priorityRow(task,index,{reorder=true}={}) { const chain=goalChain(state,task); return `<div class="priority-row ${task.done?'is-done':''}"><span class="priority-index">0${index+1}</span><button class="task-check ${task.done?'checked':''}" data-priority-toggle="${escapeHtml(task.id)}" aria-label="${task.done?'Reopen':'Complete'} ${escapeHtml(task.title)}" aria-pressed="${task.done}">${icon('check')}</button><div class="priority-info"><strong>${escapeHtml(task.title)}</strong><p>${task.priority==='high'?'<span class="accent">High priority</span>':'Medium priority'}<span>·</span>${escapeHtml(chain.goal?.title || chain.project?.title || formatDuration(task.estimateMinutes))}</p>${task.subtasks?.length?`<div class="subtask-progress"><div class="progress-track"><div class="progress-fill" style="width:${taskProgress(task)}%"></div></div>${taskProgress(task)}%</div>`:''}</div><div class="row-actions">${reorder?`<button class="icon-btn optional-action" data-priority-up="${escapeHtml(task.id)}" aria-label="Move priority up" ${index===0?'disabled':''}>${icon('down','rotate-180')}</button><button class="icon-btn optional-action" data-priority-down="${escapeHtml(task.id)}" aria-label="Move priority down" ${index>=(state.top3[currentDayKey()]?.length||0)-1?'disabled':''}>${icon('down')}</button>`:''}<button class="icon-btn" data-priority-edit="${escapeHtml(task.id)}" aria-label="Edit ${escapeHtml(task.title)}">${icon('edit')}</button><button class="icon-btn" data-priority-delay="${escapeHtml(task.id)}" aria-label="Reschedule ${escapeHtml(task.title)}">${icon('calendar')}</button></div></div>` }
+export function priorityRow(task,index,{reorder=true}={}) { const chain=goalChain(state,task); return `<div class="priority-row ${task.done?'is-done':''}"><span class="priority-index">0${index+1}</span><button class="task-check ${task.done?'checked':''}" data-priority-toggle="${escapeHtml(task.id)}" aria-label="${task.done?'Reopen':'Complete'} ${escapeHtml(task.title)}" aria-pressed="${task.done}">${icon('check')}</button><div class="priority-info"><strong>${escapeHtml(task.title)}</strong><p>${task.priority==='high'?'<span class="accent">High priority</span>':task.priority==='low'?'Low priority':'Medium priority'}<span>·</span>${escapeHtml(chain.goal?.title || chain.project?.title || formatDuration(task.estimateMinutes))}</p>${task.subtasks?.length?`<div class="subtask-progress"><div class="progress-track"><div class="progress-fill" style="width:${taskProgress(task)}%"></div></div>${taskProgress(task)}%</div>`:''}</div><div class="row-actions">${reorder?`<button class="icon-btn optional-action" data-priority-up="${escapeHtml(task.id)}" aria-label="Move priority up" ${index===0?'disabled':''}>${icon('down','rotate-180')}</button><button class="icon-btn optional-action" data-priority-down="${escapeHtml(task.id)}" aria-label="Move priority down" ${index>=(state.top3[currentDayKey()]?.length||0)-1?'disabled':''}>${icon('down')}</button>`:''}<button class="icon-btn" data-priority-edit="${escapeHtml(task.id)}" aria-label="Edit ${escapeHtml(task.title)}">${icon('edit')}</button><button class="icon-btn" data-priority-delay="${escapeHtml(task.id)}" aria-label="Reschedule ${escapeHtml(task.title)}">${icon('calendar')}</button></div></div>` }
 
 /**
  * My Day also carries the hybrid layer: the plans you typed into the HYB deck

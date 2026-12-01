@@ -455,7 +455,8 @@ test('PAPER answers locally and consults the external model only on request', as
   }
   window.CC.switchView('paper')
   await settle()
-  assert.match($('#view-paper').textContent, /Local · no external model/)
+  assert.match($('#view-paper').textContent, /Local analysis/)
+  assert.match($('#view-paper').textContent, /optional external model/, 'the opt-in external model is disclosed')
   assert.equal($$('#view-paper [data-paper-ask]').length, 8, 'the supported request catalog is offered')
 
   // Local intelligence answers without any network call.

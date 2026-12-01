@@ -1,6 +1,6 @@
 /** Approval-first planning. Pure functions never mutate tasks or schedules. */
 import { addDays, dateKey, minutesOfDay, toHHMM, weekdayOf } from './dates.js'
-import { normalizeBlock, appliesOn } from './protected.js'
+import { intervalsForDay, normalizeBlock } from './protected.js'
 import { activeMissionId, timetableFor } from './missions.js'
 
 export const clampTime = (n) => Math.max(0, Math.min(1440, Math.round(n)))
@@ -8,9 +8,9 @@ export const priorityOrder = { high: 0, medium: 1, low: 2 }
 export const intervalOverlap = (a, b) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
 
 export function protectedIntervals(blocks = [], date) {
-  return blocks.filter((b) => !date || appliesOn(b, date)).flatMap((raw) => {
+  return blocks.flatMap((raw) => {
     const b = normalizeBlock(raw)
-    return (b.wraps ? [[b.start, 1440], [0, b.end]] : [[b.start, b.end]]).filter(([start,end]) => end > start).map(([start,end]) => ({ id: b.id, title: b.label, start, end, protected: true }))
+    return intervalsForDay(b, date).filter(([start,end]) => end > start).map(([start,end]) => ({ id: b.id, title: b.label, start, end, protected: true }))
   })
 }
 

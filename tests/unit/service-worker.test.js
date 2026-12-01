@@ -93,3 +93,44 @@ test('a genuine non-navigation 404 is passed through rather than hidden', async 
   handlers.fetch({ request: new Request('https://app.test/static/missing.png'), respondWith(promise) { response = promise } })
   assert.equal((await response).status, 404, 'a missing asset still reports 404')
 })
+
+test('installation pre-caches the paper stylesheet and current scene previews', async () => {
+  const script = await readFile(new URL('../../public/sw.js', import.meta.url), 'utf8')
+  const handlers = {}
+  const added = []
+  let skippedWaiting = false
+  class CacheRequest {
+    constructor(url, options) { this.url = url; this.cache = options.cache }
+  }
+  vm.runInNewContext(script, {
+    self: { location: { origin: 'https://app.test' }, addEventListener: (name, handler) => { handlers[name] = handler }, async skipWaiting() { skippedWaiting = true } },
+    caches: { async open() { return { async add(request) { added.push(request) } } } },
+    URL, Request: CacheRequest, Response,
+  })
+  let work
+  handlers.install({ waitUntil(promise) { work = promise } })
+  await work
+  const paths = added.map((request) => request.url)
+  for (const path of ['/static/paper.css', '/assets/atmospheres/myday/morning-desk-sm.webp', '/assets/atmospheres/goals/coastal-path-sm.webp', '/assets/atmospheres/briefing/writing-desk-sm.webp']) {
+    assert.ok(paths.includes(path), `${path} is available to the offline shell`)
+  }
+  assert.ok(added.every((request) => request.cache === 'reload'), 'precache reads fresh assets on install')
+  assert.ok(skippedWaiting)
+})
+
+test('activation deletes only obsolete Command Center caches', async () => {
+  const script = await readFile(new URL('../../public/sw.js', import.meta.url), 'utf8')
+  const handlers = {}
+  const deleted = []
+  let claimed = false
+  vm.runInNewContext(script, {
+    self: { location: { origin: 'https://app.test' }, addEventListener: (name, handler) => { handlers[name] = handler }, clients: { async claim() { claimed = true } } },
+    caches: { async keys() { return ['cc-shell-v6-1-0', 'cc-assets-v6-1-0', 'cc-shell-v6-2-0', 'cc-assets-v6-2-0', 'other-app-cache'] }, async delete(key) { deleted.push(key) } },
+    URL, Request, Response,
+  })
+  let work
+  handlers.activate({ waitUntil(promise) { work = promise } })
+  await work
+  assert.deepEqual(deleted.sort(), ['cc-assets-v6-1-0', 'cc-shell-v6-1-0'])
+  assert.ok(claimed)
+})
