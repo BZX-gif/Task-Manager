@@ -308,10 +308,30 @@ test('the executive briefing composes situation, objectives and time honestly', 
   assert.match(briefing.situation, /1 mission dated today/)
   assert.match(briefing.situation, /1 overdue/)
   assert.equal(briefing.objectives[0].title, 'Write the brief')
+  assert.equal(briefing.nextMove.title, 'Write the brief', 'the next move uses the same focus selection as the briefing')
   assert.ok(briefing.time.findings[0].text.includes('deep work'), 'time evidence mentions focus')
   assert.ok(briefing.recommendations.length >= 1)
   assert.ok(briefing.findings.every((f) => ['fact', 'calculation', 'inference', 'recommendation', 'missing'].includes(f.kind)))
   const narrative = briefingNarrative(briefing)
   assert.match(narrative, /next move|situation|mission/i)
   assert.match(situationSummary(ctx), /free/)
+})
+
+test('the executive next move respects scheduled blocks and a genuinely clear day', () => {
+  const state = fresh()
+  let briefing = executiveBriefing(state, buildWorkspaceContext(state, { now: NOON }))
+  assert.equal(briefing.nextMove, null, 'clear is not presented as a task')
+
+  state.schedule.days[TODAY] = [
+    { id: 'active', time: '11:30', title: 'Real scheduled work', duration: 90, kind: 'mission', status: 'planned', flexible: true },
+  ]
+  briefing = executiveBriefing(state, buildWorkspaceContext(state, { now: NOON }))
+  assert.deepEqual(briefing.nextMove, { title: 'Real scheduled work', reason: 'Scheduled right now', time: '11:30' })
+
+  state.schedule.days[TODAY] = [
+    { id: 'next', time: '13:30', title: 'Upcoming commitment', duration: 30, kind: 'mission', status: 'planned', flexible: true },
+  ]
+  briefing = executiveBriefing(state, buildWorkspaceContext(state, { now: NOON }))
+  assert.equal(briefing.nextMove.title, 'Upcoming commitment')
+  assert.equal(briefing.nextMove.reason, 'Next on your schedule')
 })

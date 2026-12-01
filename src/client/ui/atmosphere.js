@@ -17,6 +17,7 @@
 import { emit, on } from '../core/bus.js'
 import { commit, currentDayKey, state } from '../core/store.js'
 import { ensureSceneLayers, refreshSidebarRoom, setScene } from './scenes.js'
+import { preloadImage, shouldUpgradePhoto, warmImagesWhenIdle } from './image-preload.js'
 import {
   ATMOSPHERES,
   atmosphereInfo,
@@ -31,7 +32,7 @@ let root = null
 let activeId = null
 let lastAutoId = null
 let ticker = null
-let warmed = new Set()
+let resizeBound = false
 
 function layerId(id) {
   return `atmo-${id}`
@@ -45,7 +46,7 @@ function ensureLayers() {
   wrap.setAttribute('aria-hidden', 'true')
   wrap.innerHTML = ATMOSPHERES.map(
     (entry) =>
-      `<div class="atmo-layer" id="${layerId(entry.id)}" data-layer="${entry.id}" style="background-image:url('${entry.imageSmall}')"></div>`,
+      `<div class="atmo-layer" id="${layerId(entry.id)}" data-layer="${entry.id}"></div>`,
   ).join('')
   document.body.prepend(wrap)
   return wrap
@@ -59,46 +60,17 @@ function ensureLayers() {
 function upgradeLayer(id) {
   const info = atmosphereInfo(id)
   const layer = document.getElementById(layerId(id))
-  if (!layer || !info) return Promise.resolve()
-  if (warmed.has(id)) return Promise.resolve()
-  warmed.add(id)
-  const preload = new Image()
-  preload.decoding = 'async'
-  preload.src = info.image
-  const apply = () => {
-    if (layer.isConnected) layer.style.backgroundImage = `url('${info.image}')`
-  }
-  if (typeof preload.decode === 'function') {
-    return preload
-      .decode()
-      .then(apply)
-      .catch(apply)
-  }
-  return new Promise((resolve) => {
-    preload.onload = () => {
-      apply()
-      resolve()
-    }
-    preload.onerror = () => resolve()
+  if (!layer || !info || !shouldUpgradePhoto()) return Promise.resolve()
+  if (layer.style.backgroundImage.includes(info.image)) return Promise.resolve()
+  return preloadImage(info.image).then((loaded) => {
+    if (loaded && layer.isConnected) layer.style.backgroundImage = `url('${info.image}')`
   })
 }
 
-/** Preload the next environment in the cycle, off the critical path. */
+/** Preload only the next preview; full frames load when actually needed. */
 function warmNext(id) {
   const next = nextAtmosphere(id)
-  if (!next || warmed.has(next)) return
-  const info = atmosphereInfo(next)
-  const preload = new Image()
-  preload.decoding = 'async'
-  preload.src = info.imageSmall
-  warmed.add(next)
-  // the full-size fetch waits for an idle moment so the first paint stays fast
-  const schedule = typeof requestIdleCallback === 'function' ? requestIdleCallback : (fn) => setTimeout(fn, 900)
-  schedule(() => {
-    const full = new Image()
-    full.decoding = 'async'
-    full.src = info.image
-  })
+  if (next) preloadImage(atmosphereInfo(next).imageSmall)
 }
 
 /** Paint one atmosphere. Idempotent, so the minute tick can call it freely. */
@@ -113,21 +85,23 @@ export function setAtmosphere(id, { initial = false } = {}) {
   for (const entry of ATMOSPHERES) {
     const layer = document.getElementById(layerId(entry.id))
     if (!layer) continue
+    if (entry.id === id && !layer.style.backgroundImage) layer.style.backgroundImage = `url('${entry.imageSmall}')`
     layer.classList.toggle('is-active', entry.id === id)
   }
   root?.setAttribute('data-atmosphere', id)
   // the navigation preview follows the villa's time of day too
   refreshSidebarRoom()
   if (previous !== id) emit('atmosphere:change', { id, previous })
-  // full-resolution upgrade after the small image has painted
-  const paint = () => upgradeLayer(id).then(() => warmNext(id))
-  if (initial) {
-    // first paint: decode the hero image immediately, no idle wait
-    upgradeLayer(id).then(() => warmNext(id))
-  } else if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => setTimeout(paint, 60))
-  } else {
-    paint()
+  // The villa is hidden on workspace routes. Don't download its full frame
+  // until it is actually shown; setAtmosphereScope handles the return trip.
+  if (root?.dataset.atmosphereView === 'dashboard') {
+    const paint = () => {
+      upgradeLayer(id)
+      warmImagesWhenIdle(() => warmNext(id))
+    }
+    if (initial) paint()
+    else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(paint, 60))
+    else paint()
   }
 }
 
@@ -162,6 +136,11 @@ export function setAtmosphereScope(view) {
   // Each chapter paints its own commissioned environment. The attribute is
   // set before the view renders, so its shared opening already knows the room.
   setScene(view)
+  if (scope === 'dashboard' && activeId) {
+    const id = activeId
+    upgradeLayer(id)
+    warmImagesWhenIdle(() => warmNext(id))
+  }
   // Every chapter gets an address (/calendar, /goals) so it can be linked and
   // reloaded. The Worker answers those paths with the shell, and the router
   // reads the last segment back on boot — see viewFromPath().
@@ -198,13 +177,9 @@ export function chooseAtmosphere(mode) {
 
 /** Warm the two photographs that are not on screen (used after a choice). */
 function warmAll() {
-  for (const entry of ATMOSPHERES) {
-    if (warmed.has(entry.id)) continue
-    const image = new Image()
-    image.decoding = 'async'
-    image.src = entry.imageSmall
-    warmed.add(entry.id)
-  }
+  warmImagesWhenIdle(() => {
+    for (const entry of ATMOSPHERES) preloadImage(entry.imageSmall)
+  })
 }
 
 /**
@@ -224,10 +199,10 @@ export function tickAtmosphere(now = new Date()) {
 export function atmosphereSwitch() {
   const mode = currentAtmosphereMode()
   const auto = mode === 'auto'
-  const autoLabel = auto ? atmosphereInfo(currentAtmosphere()).label : 'Auto'
+  const autoLabel = auto ? ` · ${atmosphereInfo(currentAtmosphere()).label}` : ''
   const buttons = [
     `<button type="button" role="radio" aria-checked="${auto}" tabindex="${auto ? '0' : '-1'}" class="atmo-choice${auto ? ' is-active' : ''}" data-atmosphere-choice="auto" title="Follow the time of day">
-      <span class="atmo-dot dot-auto" aria-hidden="true"></span><span class="atmo-name">${autoLabel}</span><span class="atmo-switch-label">· Auto</span>
+      <span class="atmo-dot dot-auto" aria-hidden="true"></span><span class="atmo-name">Auto</span><span class="atmo-switch-label">${autoLabel}</span>
     </button>`,
     ...ATMOSPHERES.map((entry) => {
       const active = mode === entry.id
@@ -287,8 +262,8 @@ export function syncSwitchState() {
       button.setAttribute('aria-checked', String(active))
       button.tabIndex = active ? 0 : -1
       if (choice === 'auto') {
-        const name = button.querySelector('.atmo-name')
-        if (name) name.textContent = autoLabel
+        const detail = button.querySelector('.atmo-switch-label')
+        if (detail) detail.textContent = active ? ` · ${autoLabel}` : ''
       }
     }
   }
@@ -300,6 +275,16 @@ export function initAtmosphere() {
   root = ROOT()
   ensureLayers()
   ensureSceneLayers()
+  if (!resizeBound) {
+    resizeBound = true
+    let timer
+    window.addEventListener('resize', () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (ROOT().dataset.atmosphereView === 'dashboard' && activeId) upgradeLayer(activeId)
+      }, 150)
+    }, { passive: true })
+  }
   applyAtmospherePreference({ initial: true })
   bindAtmosphereSwitch()
   on('store:change', () => {

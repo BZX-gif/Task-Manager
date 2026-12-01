@@ -35,7 +35,7 @@ import {
   tickSession,
 } from '../lib/focus.js'
 import { MISSION_PHASES, finalMinuteStage, milestoneCrossed, missionPhase, momentumChain } from '../lib/mission.js'
-import { closeModal, escapeHtml, el, openModal, toast } from '../core/dom.js'
+import { closeModal, escapeHtml, el, formFeedback, openModal, toast } from '../core/dom.js'
 import { commit, currentDayKey, save, state, streak, syncScoreHistory, todayStats } from '../core/store.js'
 import { toggleMission } from '../core/actions.js'
 import { uid } from '../lib/state.js'
@@ -724,6 +724,13 @@ function bindSetup(root) {
   applySelection()
   root.querySelectorAll('#focus-presets [data-minutes]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      // A preset replaces any unfinished (including invalid) custom draft.
+      const customInput = root.querySelector('#focus-custom-minutes')
+      if (customInput) {
+        customInput.dataset.closing = 'true'
+        customInput.remove()
+        root.querySelector('#focus-presets [data-form-feedback]')?.remove()
+      }
       minutes = Number(btn.dataset.minutes)
       lastPickerMinutes = minutes
       applySelection()
@@ -749,7 +756,7 @@ function bindSetup(root) {
     custom.after(input)
     input.focus()
     input.select()
-    const commit2 = () => {
+    const commit2 = (finishEditing = false) => {
       const value = Number(input.value)
       if (Number.isFinite(value) && value >= 1 && value <= 600) {
         minutes = Math.round(value)
@@ -757,29 +764,51 @@ function bindSetup(root) {
         root.querySelectorAll('#focus-presets .preset-btn').forEach((b) => b.classList.remove('preset-active'))
         custom.textContent = `${minutes} min`
         custom.classList.add('preset-active')
-        input.remove()
-        custom.focus()
-      } else {
-        toast('Pick a length between 1 and 600 minutes.', 'error')
+        root.querySelector('#focus-presets [data-form-feedback]')?.remove()
+        if (finishEditing) {
+          input.dataset.closing = 'true'
+          input.remove()
+          custom.focus()
+        }
+      } else if (finishEditing) {
+        formFeedback(root.querySelector('#focus-presets'), 'Pick a length between 1 and 600 minutes.')
         input.select()
       }
+      // Leave the field in place on blur. Removing or adding content during a
+      // pointer-down can move the intended button before its click arrives.
     }
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault()
-        commit2()
+        commit2(true)
       }
       if (event.key === 'Escape') {
         event.stopPropagation()
+        root.querySelector('#focus-presets [data-form-feedback]')?.remove()
+        input.dataset.closing = 'true'
         input.remove()
         custom.focus()
       }
     })
     input.addEventListener('blur', () => {
-      if (root.contains(input)) commit2()
+      // Removing the focused input itself can synchronously dispatch blur.
+      if (input.dataset.closing !== 'true' && root.contains(input)) commit2()
     })
   })
   root.querySelector('#focus-start')?.addEventListener('click', () => {
+    const custom = root.querySelector('#focus-custom-minutes')
+    if (custom) {
+      const value = Number(custom.value)
+      if (!Number.isFinite(value) || value < 1 || value > 600) {
+        formFeedback(root.querySelector('#focus-presets'), 'Pick a length between 1 and 600 minutes.')
+        custom.focus()
+        return
+      }
+      minutes = Math.round(value)
+      lastPickerMinutes = minutes
+      custom.dataset.closing = 'true'
+      custom.remove()
+    }
     const taskId = root.querySelector('#focus-task')?.value || null
     beginLaunch({ taskId, minutes, from: 'picker' })
   })

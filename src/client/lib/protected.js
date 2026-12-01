@@ -7,7 +7,7 @@
    limited to certain weekdays.
    ------------------------------------------------------------------------- */
 
-import { minutesOfDay, toHHMM, weekdayOf } from './dates.js'
+import { addDays, minutesOfDay, toHHMM, weekdayOf } from './dates.js'
 
 export const DEFAULT_SLEEP_WINDOW = { label: 'Sleep', start: '23:00', end: '06:00', days: [] }
 
@@ -51,18 +51,28 @@ export function appliesOn(block, key) {
 }
 
 /**
+ * The segments of one window that fall on a particular day. For an overnight
+ * window, the selected weekday is the day it starts: Monday 23:00–06:00 also
+ * protects early Tuesday, not early Monday. Without a date, include both parts.
+ * @returns {Array<[number, number]>}
+ */
+export function intervalsForDay(block, key = null) {
+  const b = normalizeBlock(block)
+  if (!b.wraps) return !key || appliesOn(b, key) ? [[b.start, b.end]] : []
+  /** @type {Array<[number, number]>} */ const intervals = []
+  if (b.end > 0 && (!key || appliesOn(b, addDays(key, -1)))) intervals.push([0, b.end])
+  if (!key || appliesOn(b, key)) intervals.push([b.start, 1440])
+  return intervals
+}
+
+/**
  * Is `minutes` (minutes past midnight) inside any protected window?
  * @returns {ReturnType<typeof normalizeBlock>|null}
  */
 export function protectionAt(minutes, blocks = [], key = null) {
   for (const block of blocks) {
     const b = normalizeBlock(block)
-    if (key && !appliesOn(b, key)) continue
-    if (b.wraps) {
-      if (minutes >= b.start || minutes < b.end) return b
-    } else if (minutes >= b.start && minutes < b.end) {
-      return b
-    }
+    if (intervalsForDay(b, key).some(([start, end]) => minutes >= start && minutes < end)) return b
   }
   return null
 }
@@ -85,8 +95,7 @@ export function protectedConflicts(timetable = [], blocks = [], key = null) {
     const end = start + duration
     for (const block of blocks) {
       const b = normalizeBlock(block)
-      if (key && !appliesOn(b, key)) continue
-      const overlap = overlapMinutes(start, end, b)
+      const overlap = overlapMinutes(start, end, b, key)
       if (overlap > 0) {
         out.push({
           id: item.id,
@@ -104,16 +113,9 @@ export function protectedConflicts(timetable = [], blocks = [], key = null) {
 }
 
 /** Overlap between a block interval and a protected window (handles wrapping). */
-export function overlapMinutes(start, end, block) {
-  const b = normalizeBlock(block)
-  const segs = b.wraps
-    ? [
-        [b.start, 1440],
-        [0, b.end],
-      ]
-    : [[b.start, b.end]]
+export function overlapMinutes(start, end, block, key = null) {
   let total = 0
-  for (const [s, e] of segs) {
+  for (const [s, e] of intervalsForDay(block, key)) {
     total += Math.max(0, Math.min(end, e) - Math.max(start, s))
   }
   return total
@@ -125,12 +127,16 @@ export function overlapMinutes(start, end, block) {
  */
 export function unprotectedMinutes(fromMinutes, toMinutes, blocks = [], key = null) {
   const total = Math.max(0, toMinutes - fromMinutes)
-  if (!blocks.length) return total
-  let protectedCount = 0
-  for (const block of blocks) {
-    const b = normalizeBlock(block)
-    if (key && !appliesOn(b, key)) continue
-    protectedCount += overlapMinutes(fromMinutes, toMinutes, b)
+  // Merge overlaps so two protected windows covering the same minutes are
+  // counted once, rather than making the recovery planner invent lost time.
+  const intervals = blocks.flatMap((block) => intervalsForDay(block, key))
+    .map(([start, end]) => [Math.max(fromMinutes, start), Math.min(toMinutes, end)])
+    .filter(([start, end]) => end > start)
+    .sort((a, b) => a[0] - b[0])
+  let edge = fromMinutes, protectedCount = 0
+  for (const [start, end] of intervals) {
+    protectedCount += Math.max(0, end - Math.max(start, edge))
+    edge = Math.max(edge, end)
   }
   return Math.max(0, total - protectedCount)
 }

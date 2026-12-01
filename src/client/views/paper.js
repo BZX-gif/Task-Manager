@@ -49,7 +49,7 @@ export function renderPaper() {
   const history = state.paper?.history || []
 
   section.innerHTML = `
-    ${pageHeading('PAPER · PERSONAL INTELLIGENCE', 'Your chief of staff.', 'Deterministic analysis of your actual workspace — every statement labelled, every recommendation reasoned. Local, offline, and nothing changes without your confirmation.', `<span class="chip chip-good">${icon('shield')}Local · no external model</span>`)}
+    ${pageHeading('PAPER · PERSONAL INTELLIGENCE', 'Your chief of staff.', 'Deterministic analysis of your actual workspace — every statement labelled, every recommendation reasoned. Local, offline, and nothing changes without your confirmation.', `<span class="chip chip-good">${icon('shield')}Local analysis</span>`)}
     <div class="paper-layout">
       <div class="paper-main">
         <section class="card paper-briefing" aria-label="Executive briefing">

@@ -58,6 +58,41 @@ export function debounce(fn, wait = 250) {
   }
 }
 
+/**
+ * Put a validation message beside the controls that need attention. Global
+ * toasts sit behind dialogs so they cannot obscure the form; an inline alert
+ * stays visible and announced while the user corrects their input.
+ * @param {any} root
+ * @param {string} message
+ * @param {any} [near] an optional field to place the alert immediately after
+ */
+export function formFeedback(root, message, near = null) {
+  if (!root) return null
+  const target = root.matches?.('form') ? root : root.querySelector('form') || root
+  let feedback = target.querySelector('[data-form-feedback]')
+  if (!feedback) {
+    feedback = document.createElement('p')
+    feedback.className = 'form-feedback'
+    feedback.setAttribute('data-form-feedback', '')
+    feedback.setAttribute('role', 'alert')
+    const footer = target.querySelector('.form-footer, .hyb-form-footer') || target.lastElementChild
+    if (near && target.contains(near)) near.after(feedback)
+    else if (footer) footer.before(feedback)
+    else target.appendChild(feedback)
+    const clear = () => {
+      feedback.remove()
+      target.removeEventListener('input', clear)
+      target.removeEventListener('change', clear)
+    }
+    target.addEventListener('input', clear)
+    target.addEventListener('change', clear)
+  }
+  if (near && target.contains(near)) near.after(feedback)
+  feedback.textContent = message
+  scrollToNode(feedback, { behavior: 'auto', block: 'nearest' })
+  return feedback
+}
+
 let lastFocus = null
 
 /* ------------------------------------------------------------------ toasts */
@@ -90,6 +125,12 @@ export function toast(message, type = 'info', options = {}) {
     })
     node.appendChild(button)
   }
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.className = 'toast-dismiss'
+  close.setAttribute('aria-label', 'Dismiss notification')
+  close.textContent = '×'
+  node.appendChild(close)
   container.appendChild(node)
   let dismissed = false
   const dismiss = () => {
@@ -98,8 +139,26 @@ export function toast(message, type = 'info', options = {}) {
     node.classList.add('is-exiting')
     setTimeout(() => node.remove(), EXIT_MS)
   }
+  close.addEventListener('click', dismiss)
   attachSwipeToDismiss(node, dismiss)
-  if (timeout) setTimeout(dismiss, timeout)
+  // Dialogs sit above notifications so a toast cannot block their controls.
+  // Pause expiry while one is open, especially for actionable Undo messages.
+  if (timeout) {
+    let remaining = timeout
+    let last = Date.now()
+    const tick = () => {
+      if (dismissed) return
+      const now = Date.now()
+      const dialogOpen = document.documentElement.classList.contains('onboarding-open') ||
+        document.body.classList.contains('mobile-nav-open') ||
+        !!document.querySelector('#modal-root [role="dialog"], #briefing-root [role="dialog"], #focus-root [role="dialog"], #hyb-root:not(.hidden) [role="dialog"]')
+      if (!dialogOpen) remaining -= now - last
+      last = now
+      if (remaining <= 0) dismiss()
+      else setTimeout(tick, Math.min(500, remaining))
+    }
+    setTimeout(tick, Math.min(500, remaining))
+  }
   return { dismiss }
 }
 
@@ -143,7 +202,7 @@ function attachSwipeToDismiss(node, dismiss) {
     node.style.opacity = ''
     if (dx > 80) {
       node.classList.add('is-swiped')
-      setTimeout(() => node.remove(), EXIT_MS)
+      dismiss()
     }
   }
   node.addEventListener('pointerup', end)
@@ -277,21 +336,24 @@ export function confirmDialog({ title = 'Are you sure?', message = '', confirmTe
     const previous = root?.querySelector('[data-modal-backdrop]') || null
     const previousOnClose = activeModalOnClose
     const previousFocus = lastFocus
+    const previousControl = document.activeElement
     // Detach instead of destroying: cancelling a confirmation returns to the
     // exact editor/proposal, with its values and event listeners intact.
     if (previous) previous.remove()
     let settled = false
+    const restorePrevious = () => {
+      if (!previous || !root || root.querySelector('[data-modal-backdrop]')) return
+      root.appendChild(previous)
+      activeModalOnClose = previousOnClose
+      lastFocus = previousFocus
+      const focusTarget = /** @type {any} */ (previous.contains(previousControl) ? previousControl : previous.querySelector('input:not([disabled]), button:not([disabled]), select:not([disabled])'))
+      focusTarget?.focus()
+    }
     const finish = (value) => {
       if (settled) return
       settled = true
       closeModal()
-      if (previous && root && !root.querySelector('[data-modal-backdrop]')) {
-        root.appendChild(previous)
-        activeModalOnClose = previousOnClose
-        lastFocus = previousFocus
-        const focusTarget = /** @type {any} */ (previous.querySelector('input:not([disabled]), button:not([disabled]), select:not([disabled])'))
-        focusTarget?.focus()
-      }
+      restorePrevious()
       resolve(value)
     }
     openModal({
@@ -299,7 +361,7 @@ export function confirmDialog({ title = 'Are you sure?', message = '', confirmTe
       body: `<p class="text-[13.5px] text-slate-300 leading-relaxed">${escapeHtml(message)}</p>${details ? `<div class="mt-3 text-[12.5px] text-slate-500 whitespace-pre-line">${escapeHtml(details)}</div>` : ''}`,
       footer: `<button class="btn-ghost" data-cancel>${escapeHtml(cancelText)}</button><button class="${danger ? 'btn-danger' : 'btn-primary'}" data-confirm>${escapeHtml(confirmText)}</button>`,
       onClose: () => {
-        if (!settled) { settled = true; resolve(false) }
+        if (!settled) { settled = true; restorePrevious(); resolve(false) }
       },
       onMount: (box) => {
         box.querySelector('[data-cancel]').addEventListener('click', () => finish(false))
@@ -342,16 +404,23 @@ export function hint(text, label = '') {
   return `<span class="help-dot" title="${escapeAttr(text)}" aria-label="${escapeAttr(text)}">${label || '?'}</span>`
 }
 
+/** @returns {'auto'|'smooth'} */
+export function scrollBehavior() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
+
 /**
  * Scroll an element into view when the platform supports it. Some embedded
  * webviews and headless environments do not implement `scrollIntoView`, and an
  * exception here would abort whatever handler asked for the scroll — so the
- * call is optional and never throws.
+ * call is optional and never throws. Explicit smooth scrolling also needs to
+ * respect reduced motion; the CSS scroll-behavior rule alone cannot do that.
  */
 export function scrollToNode(node, options) {
   if (!node || typeof node.scrollIntoView !== 'function') return false
   try {
-    node.scrollIntoView(options || { behavior: 'smooth', block: 'start' })
+    const settings = options || { behavior: 'smooth', block: 'start' }
+    node.scrollIntoView(settings.behavior === 'smooth' ? { ...settings, behavior: scrollBehavior() } : settings)
     return true
   } catch {
     return false

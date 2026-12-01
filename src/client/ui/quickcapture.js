@@ -9,7 +9,7 @@
    ------------------------------------------------------------------------- */
 
 import { addDays, formatDuration, weekdayOf, weekdayShort } from '../lib/dates.js'
-import { closeModal, escapeHtml, openModal, toast } from '../core/dom.js'
+import { closeModal, escapeHtml, formFeedback, openModal, toast } from '../core/dom.js'
 import { commit, currentDayKey, state } from '../core/store.js'
 import { categoryName, categoryOptions } from '../views/shared.js'
 import { timeLabel } from './common.js'
@@ -221,7 +221,7 @@ function save(box, { date, parsed, includeRecurrence = true }) {
   const raw = box.querySelector('#capture-title').value.trim()
   const title = (parsed?.title || raw).trim()
   if (!title) {
-    toast('Type what needs doing first', 'error')
+    formFeedback(box, 'Type what needs doing first')
     return
   }
   const priority = box.querySelector('#capture-priority').value

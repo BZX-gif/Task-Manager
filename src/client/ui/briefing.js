@@ -84,7 +84,7 @@ export function refreshCommandStrip(now = new Date()) {
     if (node && node.textContent !== value) node.textContent = value
   }
   const focus = briefing.focus
-  setText('#command-strip-salute', `At your command, ${briefing.salutation}.`)
+  setText('#command-strip-salute', briefing.salutation ? `At your command, ${briefing.salutation}.` : 'At your command.')
   setText('#command-strip-task', focus.kind === 'clear' ? 'Nothing pending — the day is yours' : focus.title)
   const meta = [
     focus.kind === 'clear' ? '' : focus.reason,

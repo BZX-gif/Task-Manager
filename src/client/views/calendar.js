@@ -100,7 +100,7 @@ export function renderCalendar() {
     ${paperHeader({
       eyebrow: 'The planner',
       title: 'Calendar.',
-      lede: 'Everything you have committed to, planned or written down — on one sheet. Tap a day to read it; the plus writes a plan into it.',
+      lede: 'Commitments, plans and journal entries together. Select a day to review it.',
       actions: `<button class="btn-ghost" data-common="schedule">${icon('clock')}Day schedule</button><button class="btn-primary" data-cal-new-plan="${selected}">${icon('bolt')}Add HYB plan</button>`,
     })}
     ${domainTabs('calendar', DOMAIN_TABS.time)}
@@ -192,7 +192,8 @@ function cellHtml(cell, summary, today, weekIndex) {
   return `
     <div class="cal-cell ${cell.inMonth ? '' : 'is-outside'} ${cell.isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${cell.isWeekend ? 'is-weekend' : ''} ${summary?.visibleCount ? 'has-events' : 'is-quiet'} load-${summary?.load || 'light'}"
       role="gridcell" tabindex="${isSelected ? '0' : '-1'}" data-cal-day="${cell.key}"
-      aria-selected="${isSelected}" aria-label="${escapeHtml(cellLabel(cell, summary))}">
+      aria-selected="${isSelected}" aria-describedby="cal-summary-${cell.key}">
+      <span id="cal-summary-${cell.key}" hidden>${escapeHtml(cellLabel(cell, summary))}</span>
       <span class="cal-cell-top">
         <span class="cal-cell-day">${cell.day}</span>
         ${cell.isToday ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
@@ -455,7 +456,13 @@ function bindCalendar(section, matrix, today) {
         selected = node.dataset.calDay
         anchor = selected
         renderCalendar()
-        qs(document.getElementById('view-calendar'), `.cal-cell[data-cal-day="${selected}"]`)?.focus()
+        const calendar = document.getElementById('view-calendar')
+        qs(calendar, `.cal-cell[data-cal-day="${selected}"]`)?.focus()
+        // On a phone the day rail sits below the whole month. Bring the
+        // selected day into view rather than making the user hunt for it.
+        if (window.matchMedia?.('(max-width: 767px)').matches) {
+          scrollToNode(qs(calendar, '.cal-day-card'), { behavior: 'smooth', block: 'start' })
+        }
       })
       node.addEventListener('dblclick', () => openHybPlanModal(null, { date: node.dataset.calDay }))
       node.addEventListener('keydown', (event) => cellKeydown(event, node, matrix))

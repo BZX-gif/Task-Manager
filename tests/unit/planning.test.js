@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { appliesOn, blockLabel, describeBlock, overlapMinutes, protectedConflicts, protectionAt, unprotectedMinutes } from '../../src/client/lib/protected.js'
-import { applyRecovery, planRecovery, undoRecovery } from '../../src/client/lib/recovery.js'
+import { appliesOn, blockLabel, describeBlock, intervalsForDay, overlapMinutes, protectedConflicts, protectionAt, unprotectedMinutes } from '../../src/client/lib/protected.js'
+import { applyRecovery, buildBlockers, planRecovery, undoRecovery } from '../../src/client/lib/recovery.js'
+import { proposeDay, protectedIntervals, scheduleConflicts } from '../../src/client/lib/planner.js'
 
 const TODAY = '2026-09-15' // Tuesday
 
@@ -22,6 +23,31 @@ test('protected windows can be limited to weekdays', () => {
   assert.equal(protectionAt(9 * 60, [weekendLies], TODAY), null)
   assert.equal(protectionAt(9 * 60, [weekendLies], '2026-09-19')?.label, 'Free morning')
   assert.equal(describeBlock(weekendLies), 'Sun/Sat · 08:00 → 10:00')
+})
+
+test('weekday-limited overnight windows protect the following morning everywhere', () => {
+  const sleep = { id: 'sleep', label: 'Sleep', start: '23:00', end: '06:00', days: [1] } // Monday night
+  const monday = '2026-09-14', tuesday = '2026-09-15', wednesday = '2026-09-16'
+  assert.deepEqual(intervalsForDay(sleep, monday), [[1380, 1440]])
+  assert.deepEqual(intervalsForDay(sleep, tuesday), [[0, 360]])
+  assert.deepEqual(intervalsForDay(sleep, wednesday), [])
+  assert.equal(protectionAt(300, [sleep], monday), null, 'Monday morning belongs to Sunday')
+  assert.equal(protectionAt(300, [sleep], tuesday)?.label, 'Sleep')
+  assert.equal(protectionAt(360, [sleep], tuesday), null, 'the end is exclusive')
+  assert.equal(unprotectedMinutes(0, 480, [sleep], tuesday), 120)
+  assert.deepEqual(buildBlockers([], [sleep], tuesday), [[0, 360]])
+  assert.deepEqual(protectedIntervals([sleep], tuesday).map(({ start, end }) => [start, end]), [[0, 360]])
+  const early = [{ id: 'early', title: 'Early work', time: '05:30', duration: 30 }]
+  assert.equal(protectedConflicts(early, [sleep], monday).length, 0)
+  assert.equal(protectedConflicts(early, [sleep], tuesday)[0].overlapMinutes, 30)
+  assert.equal(scheduleConflicts(early, [sleep], tuesday)[0].label, 'Protected: Sleep')
+  const plan = proposeDay({ tasks: [{ id: 'work', title: 'Work', estimateMinutes: 30 }], start: '05:00', end: '07:00', date: tuesday, protectedBlocks: [sleep], breakMinutes: 0 })
+  assert.equal(plan.proposals[0].time, '06:00', 'the planner does not place work in the carryover')
+})
+
+test('overlapping protected windows do not subtract the same minutes twice', () => {
+  const windows = [{ start: '12:00', end: '13:00' }, { start: '12:30', end: '13:30' }]
+  assert.equal(unprotectedMinutes(11 * 60, 14 * 60, windows, TODAY), 90)
 })
 
 test('overlap maths handles both shapes', () => {

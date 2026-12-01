@@ -546,6 +546,7 @@ test('a mission opens as a workspace, not only a dialog', async () => {
   await new Promise((r) => setTimeout(r, 200))
 
   const page = window.document.getElementById('view-tasks')
+  assert.equal(window.document.querySelector('#task-form'), null, 'reading a mission must not also open the edit dialog')
   assert.ok(page.querySelector('.paper-reading'), 'it opens as a spread')
   assert.ok(page.querySelector('h1')?.textContent.trim().length, 'with the mission as its title')
   assert.ok(page.querySelector('.mission-objective')?.textContent.trim().length, 'the objective is written out')
@@ -564,6 +565,9 @@ test('a mission opens as a workspace, not only a dialog', async () => {
   window.document.querySelector('[data-mission-back]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
   await new Promise((r) => setTimeout(r, 200))
   assert.ok(window.document.querySelector('#view-tasks [data-task-open]'), 'and the ledger returns')
+  window.document.querySelector('#view-tasks [data-task-row="m_workspace"] [data-task-edit]').click()
+  assert.ok(window.document.querySelector('#task-form'), 'the separate edit action still opens the editor')
+  window.CC.closeModal()
   assert.equal(errors.length, 0, `no runtime errors: ${errors.slice(0, 2).join(' | ')}`)
 })
 

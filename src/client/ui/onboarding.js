@@ -83,7 +83,7 @@ function welcomeStep() {
         <span class="onboarding-point-index">0${i + 1}</span>
       </li>`).join('')}
     </ul>
-    <p class="onboarding-privacy">${icon('shield')}Everything stays in this browser. No account, no server, no analytics.</p>
+    <p class="onboarding-privacy">${icon('shield')}Your workspace is stored in this browser. The optional online model sends a compact snapshot only when you choose it.</p>
     <div class="onboarding-actions">
       <button class="btn-primary" data-onboarding-next>Set up my workspace ${icon('arrow')}</button>
       <button class="text-button" data-onboarding-skip>I'll explore on my own</button>
@@ -93,7 +93,7 @@ function welcomeStep() {
 
 function identityStep() {
   const name = state?.settings?.userName || ''
-  const salute = state?.settings?.salutation || 'Sir'
+  const salute = state?.settings?.salutation || ''
   return `<div class="onboarding-step is-active">
     <p class="eyebrow">Optional · step 2 of 6</p>
     <h2 id="onboarding-title">Who is this workspace for?</h2>
@@ -104,7 +104,7 @@ function identityStep() {
     </label>
     <label class="onboarding-field">
       <span class="field-label">How should the briefing address you?</span>
-      <input class="input-field" data-onboarding-salutation maxlength="40" placeholder="Sir" value="${escapeHtml(salute)}">
+      <input class="input-field" data-onboarding-salutation maxlength="40" placeholder="Optional" value="${escapeHtml(salute)}">
     </label>
     <div class="onboarding-actions">
       <button class="btn-primary" data-onboarding-next>Continue ${icon('arrow')}</button>
@@ -173,7 +173,7 @@ function paperStep() {
     <p class="onboarding-lede">PAPER is built into COMMAND. It reads only what your workspace records — missions, schedule, goals, focus, history — and reasons over it with deterministic rules you can inspect.</p>
     <ul class="onboarding-points">
       <li><span class="onboarding-point-icon">${icon('check')}</span><span class="onboarding-point-copy"><strong>Every statement is labelled</strong><span>Fact, calculation, inference, recommendation — or missing information.</span></span><span class="onboarding-point-index">01</span></li>
-      <li><span class="onboarding-point-icon">${icon('shield')}</span><span class="onboarding-point-copy"><strong>Nothing leaves this device</strong><span>No external model is required. Your data stays yours.</span></span><span class="onboarding-point-index">02</span></li>
+      <li><span class="onboarding-point-icon">${icon('shield')}</span><span class="onboarding-point-copy"><strong>Local by default</strong><span>The optional external model sends a compact snapshot only when you choose it.</span></span><span class="onboarding-point-index">02</span></li>
       <li><span class="onboarding-point-icon">${icon('edit')}</span><span class="onboarding-point-copy"><strong>You stay in control</strong><span>PAPER prepares changes; nothing happens until you confirm.</span></span><span class="onboarding-point-index">03</span></li>
     </ul>
     <p class="onboarding-privacy">${icon('info')}As your workspace fills in, PAPER's briefings and recommendations get sharper. It will say so when there is not enough data to judge.</p>
@@ -246,8 +246,8 @@ function saveStepInputs() {
   const weekStart = /** @type {any} */ (document.querySelector('[data-onboarding-week-start]'))
   if (name || salute || hoursStart) {
     commit((s) => {
-      if (name && name.value.trim()) s.settings.userName = name.value.trim().slice(0, 60)
-      if (salute && salute.value.trim()) s.settings.salutation = salute.value.trim().slice(0, 40)
+      if (name) s.settings.userName = name.value.trim().slice(0, 60)
+      if (salute) s.settings.salutation = salute.value.trim().slice(0, 40)
       if (hoursStart && hoursEnd && hoursStart.value && hoursEnd.value && hoursStart.value !== hoursEnd.value) {
         s.settings.workingHours = { start: hoursStart.value, end: hoursEnd.value }
       }
@@ -257,13 +257,14 @@ function saveStepInputs() {
 }
 
 function finish() {
-  try { window.CC?.completeOnboarding?.() } catch { /* the flow must never trap anyone */ }
-  close()
+  closeOnboarding()
 }
 
 export function closeOnboarding() {
   const layer = document.querySelector('[data-onboarding-overlay]')
   if (!layer) return
+  // Every exit (including Escape and backdrop) is a real dismissal.
+  try { window.CC?.completeOnboarding?.() } catch { /* the flow must never trap anyone */ }
   layer.classList.add('is-leaving')
   setTimeout(() => layer.remove(), 200)
   document.documentElement.classList.remove('onboarding-open')

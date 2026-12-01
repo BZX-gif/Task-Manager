@@ -23,7 +23,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 const root = process.cwd()
 const worker = (await import(path.join(root, 'dist', 'index.js'))).default
 const { STATE_VERSION } = await import(path.join(root, 'src', 'client', 'lib', 'defaults.js'))
-const { addDays, dateKey } = await import(path.join(root, 'src', 'client', 'lib', 'dates.js'))
+const { addDays, dateKey, weekdayOf } = await import(path.join(root, 'src', 'client', 'lib', 'dates.js'))
 
 let shell
 let bundle
@@ -120,6 +120,9 @@ test('the HYB button opens the deck and reads a sentence before saving it', asyn
     await settle(50)
     assert.ok($('.hyb-deck'), 'the deck is open')
     assert.equal($('.hyb-deck').getAttribute('role'), 'dialog')
+    assert.equal($('.hyb-mark').textContent, '', 'the decorative dot contains no overflowing label')
+    assert.equal($('.hyb-mark').getAttribute('aria-hidden'), 'true')
+    assert.match($('.hyb-lockup-copy small').textContent, /Nothing planned yet/)
     assert.ok($('#hyb-quick-input'), 'the one-line quick add is ready')
     assert.equal(state().hyb.plans.length, 0, 'nothing has been written yet')
 
@@ -152,6 +155,53 @@ test('the HYB button opens the deck and reads a sentence before saving it', asyn
   }
 })
 
+test('HYB Studio exposes all card actions and can move an overdue plan', async () => {
+  const yesterday = addDays(today, -1)
+  const plan = (id, title, date) => ({ id, title, date, startTime: '09:00', minutes: 30, kind: 'study', priority: 'medium', energy: 'steady', status: 'planned', repeat: 'none', steps: [], tags: [], log: {} })
+  const seed = { version: 9, onboarding: { seen: true }, settings: { reminders: { enabled: false } }, hyb: { plans: [plan('today-plan', 'Today reading', today), plan('old-plan', 'Overdue reading', yesterday)] } }
+  const { window, $, $$, click, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('hyb')
+    assert.equal($$('[data-hyb-card="today-plan"] .hyb-card-actions button').length, 5)
+    assert.ok($('.hyb-attention [data-hyb-tomorrow]'))
+    click('[data-hyb-card="today-plan"] [data-hyb-duplicate]')
+    await settle()
+    assert.equal(state().hyb.plans.length, 3)
+    click('.hyb-attention [data-hyb-tomorrow]')
+    await settle()
+    assert.equal(state().hyb.plans.find((item) => item.id === 'old-plan').date, tomorrow)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('signature HYB windows reflect plan completion and reopening', async () => {
+  const seed = {
+    version: 9,
+    onboarding: { seen: true },
+    settings: { premiumUnlocked: true, premiumEdition: 'monograph-2000', reminders: { enabled: false } },
+    hyb: { plans: [{ id: 'window-plan', title: 'Reading window', date: today, startTime: '12:00', minutes: 120, kind: 'study', priority: 'medium', energy: 'steady', status: 'planned', repeat: 'none', steps: [], tags: [], log: {} }] },
+  }
+  const { window, $, click, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('hyb')
+    assert.ok($('[data-signature-window="window-plan"]'))
+    click('[data-hyb-card="window-plan"] [data-hyb-toggle]')
+    await settle()
+    assert.equal(state().hyb.plans[0].status, 'done')
+    assert.equal($('.signature-window-status').textContent, 'Completed')
+    assert.equal($('.signature-window-track i').style.width, '100%')
+    click('[data-hyb-card="window-plan"] [data-hyb-toggle]')
+    await settle()
+    assert.equal(state().hyb.plans[0].status, 'planned')
+    assert.notEqual($('.signature-window-status').textContent, 'Completed')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
 test('a plan can be finished, put on the schedule and reopened', async () => {
   const { window, click, submit, type, $, $$, state, toasts, errors } = await boot()
   try {
@@ -164,6 +214,7 @@ test('a plan can be finished, put on the schedule and reopened', async () => {
     assert.equal(plan.kind, 'body')
     assert.equal(plan.minutes, 45)
     assert.equal(plan.date, today, 'an undated sentence lands on the chosen day')
+    assert.match($('#hyb-btn').getAttribute('aria-label'), /^HYB 1 open HYB plan/, 'the accessible name includes the visible HYB count')
 
     // finish it
     click('.hyb-row [data-hyb-toggle]')
@@ -276,6 +327,9 @@ test('the calendar grid reads missions, blocks, HYB plans, routines and the jour
     const todayCell = $(`.cal-cell[data-cal-day="${today}"]`)
     assert.ok(todayCell, 'today has a cell')
     const text = todayCell.textContent
+    assert.equal(todayCell.hasAttribute('aria-label'), false, 'the cell takes its name from the visible day and event chips')
+    const summary = window.document.getElementById(todayCell.getAttribute('aria-describedby'))
+    assert.match(summary?.textContent || '', /today/i, 'a separate description provides the full date and summary')
     assert.match(text, /Evening revision/, 'the HYB plan is on the grid')
     assert.match(text, /Write the answer sheet/, 'the untimed mission is on the grid')
     assert.ok(todayCell.querySelector('.cal-chip--hyb'), 'HYB chips carry their own lane class')
@@ -326,6 +380,51 @@ test('the calendar grid reads missions, blocks, HYB plans, routines and the jour
     click('[data-cal-mode="month"]')
     await settle(70)
     assert.ok($$('.cal-cell').length >= 35)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('on a narrow screen, tapping a calendar day brings its details into view', async () => {
+  const { window, $, click } = await boot()
+  try {
+    window.matchMedia = (query) => ({ matches: query.includes('max-width') || query.includes('reduced-motion') })
+    let destination = null
+    window.HTMLElement.prototype.scrollIntoView = function (options) {
+      if (this.classList.contains('cal-day-card')) destination = { node: this, options }
+    }
+    window.CC.openCalendar(tomorrow)
+    await settle(80)
+    click(`.cal-cell[data-cal-day="${tomorrow}"]`)
+    assert.equal(destination?.node, $('.cal-day-card'), 'the selected day rail is the scroll target')
+    assert.equal(destination?.options.behavior, 'auto', 'reduced motion is respected')
+  } finally {
+    window.close()
+  }
+})
+
+test('calendar overflow and settings shortcuts respect reduced motion', async () => {
+  const plans = Array.from({ length: 4 }, (_, index) => ({
+    id: `more-${index}`, title: `Plan ${index + 1}`, date: tomorrow, minutes: 30,
+    kind: 'work', priority: 'medium', energy: 'steady', repeat: 'none', status: 'planned', steps: [], tags: [], log: {},
+  }))
+  const { window, $, click, errors } = await boot({ seed: { version: 8, hyb: { plans } } })
+  try {
+    window.matchMedia = (query) => ({ matches: query.includes('reduced-motion') })
+    let destination = null
+    window.HTMLElement.prototype.scrollIntoView = function (options) { destination = { node: this, options } }
+    window.CC.openCalendar(tomorrow)
+    await settle(80)
+    click(`[data-cal-open-day="${tomorrow}"]`)
+    assert.equal(destination?.node, $('.cal-day-card'))
+    assert.equal(destination?.options.behavior, 'auto', 'the “more” action does not animate')
+    assert.equal(destination?.options.block, 'nearest')
+
+    window.CC.switchView('settings')
+    click('[data-settings-section="focus"]')
+    assert.equal(destination?.node, $('#settings-focus'))
+    assert.equal(destination?.options.behavior, 'auto', 'settings navigation does not animate')
     assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
   } finally {
     window.close()
@@ -703,6 +802,802 @@ test('the HYB deck keeps keyboard focus inside it while it is open', async () =>
     window.CC.closeHybDeck()
     await settle(50)
     assert.ok($('#hyb-root').classList.contains('hidden'))
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('schedule events keep separate controls and keyboard actions', async () => {
+  const seed = {
+    version: 8,
+    settings: { onboarding: { seen: true }, protectedTime: [{ id: 'evening', label: 'Evening rest', start: '21:00', end: '22:00', days: [] }] },
+    schedule: { days: { [today]: [{ id: 'accessible-block', title: 'Independent work', time: '12:00', duration: 60, status: 'planned' }] }, history: [] },
+  }
+  const { window, $, click, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    await settle()
+    let event = $('[data-event="accessible-block"]')
+    assert.equal(event.tagName, 'BUTTON')
+    assert.equal(event.querySelector('button'), null, 'editing and completion buttons are not nested')
+    assert.match(window.document.getElementById(event.getAttribute('aria-describedby')).textContent, /Space to toggle completion.*arrow to move/)
+    assert.ok(event.parentElement.querySelector('[data-block-toggle]'), 'the completion control remains available')
+    assert.ok(event.parentElement.querySelector('[data-event-delete]'), 'an independent block can still be removed')
+    const rest = [...window.document.querySelectorAll('.calendar-event-text')].find((node) => node.textContent.includes('Evening rest'))
+    assert.ok(rest, 'protected settings windows are visible without a misleading button')
+    assert.match(rest.textContent, /managed in Settings/)
+    assert.equal(rest.querySelector('button'), null)
+    assert.ok(parseInt($('.day-timeline').style.height, 10) >= 14 * 64, 'late protected time extends the timeline')
+
+    event.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }))
+    await settle()
+    assert.equal(state().schedule.days[today].find((block) => block.id === 'accessible-block').time, '12:15', 'Alt+Down moves the block 15 minutes')
+
+    event = $('[data-event="accessible-block"]')
+    event.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    await settle()
+    assert.ok(state().completionLog[today].ttDone.includes('accessible-block'), 'Space marks the block complete')
+    assert.match($('[data-block-toggle="accessible-block"]').getAttribute('aria-label'), /^Reopen /)
+    click('[data-block-toggle="accessible-block"]')
+    await settle()
+    assert.ok(!state().completionLog[today].ttDone.includes('accessible-block'), 'the separate button reopens it')
+
+    $('[data-event="accessible-block"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle()
+    assert.ok($('#schedule-block-form'), 'Enter still opens the editor')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('protected settings windows appear in day, list and week schedules', async () => {
+  const seed = { version: 8, settings: { onboarding: { seen: true }, protectedTime: [{ id: 'rest', label: 'Rest', start: '19:00', end: '20:00', days: [] }] } }
+  const { window, $, $$, click, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    await settle()
+    assert.match($('.calendar-event-text').textContent, /Rest/)
+    assert.equal($('.calendar-empty-overlay'), null)
+    assert.equal($('.day-timeline').style.getPropertyValue('--hour-height'), '64px', 'the grid uses the same scale as event positioning')
+    assert.equal($('.calendar-scroll').getAttribute('aria-label'), 'Day schedule')
+
+    click('[data-calendar-mode="list"]')
+    const row = $('[data-list-protected="protected:rest"]')
+    assert.match(row.textContent, /Rest.*Protected time.*Managed in Settings/)
+    assert.equal(row.querySelector('button'), null, 'settings windows do not offer a fake editor or completion action')
+
+    click('[data-calendar-mode="week"]')
+    assert.equal($$('[data-week-protected="protected:rest"]').length, 7, 'a daily window is shown on each day')
+    assert.equal($('.calendar-scroll').getAttribute('aria-label'), 'Week schedule')
+    assert.equal($('[data-week-protected]').querySelector('button'), null)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('an overnight protected window is counted once and shows both day segments', async () => {
+  const seed = { version: 8, settings: { protectedTime: [{ id: 'sleep', label: 'Sleep', start: '23:00', end: '06:00', days: [] }] } }
+  const { window, $, $$, click } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    await settle()
+    assert.equal($$('.calendar-event-text').length, 2)
+    assert.equal([...$$('.schedule-summary > div')].find((row) => row.textContent.includes('Protected windows')).querySelector('strong').textContent, '1')
+    click('[data-calendar-mode="list"]')
+    assert.equal($$('[data-list-protected="protected:sleep"]').length, 2)
+  } finally {
+    window.close()
+  }
+})
+
+test('moving a time block to another day preserves it and Undo restores both days', async () => {
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    schedule: { days: {
+      [today]: [{ id: 'move-block', title: 'Original block', time: '10:00', duration: 60, status: 'planned' }],
+      [tomorrow]: [{ id: 'keep-block', title: 'Already there', time: '15:00', duration: 30, status: 'planned' }],
+    }, history: [] },
+  }
+  const { window, $, click, type, submit, state, errors } = await boot({ seed })
+  try {
+    const before = JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[tomorrow] })
+    window.CC.switchView('schedule')
+    click('[data-event="move-block"]')
+    type('#block-date', tomorrow)
+    type('#block-name', 'Moved block')
+    type('#block-start', '11:00')
+    submit('#schedule-block-form')
+    await settle()
+    assert.equal($('#schedule-block-form'), null, 'the editor closes only after the move succeeds')
+    assert.equal(state().schedule.days[today].some((block) => block.id === 'move-block'), false)
+    const moved = state().schedule.days[tomorrow].find((block) => block.id === 'move-block')
+    assert.ok(moved, 'the block exists on the destination day')
+    assert.equal(moved.title, 'Moved block')
+    assert.equal(moved.time, '11:00')
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.id === 'keep-block'), 'other commitments remain')
+    await settle(450)
+    assert.ok(JSON.parse(window.localStorage.getItem('kcc_state_v1')).schedule.days[tomorrow].some((block) => block.id === 'move-block'), 'the move is persisted')
+    click('#toast-container .toast-action')
+    await settle(450)
+    assert.equal(JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[tomorrow] }), before, 'Undo restores both original days')
+    const persisted = JSON.parse(window.localStorage.getItem('kcc_state_v1'))
+    assert.equal(JSON.stringify({ from: persisted.schedule.days[today], to: persisted.schedule.days[tomorrow] }), before, 'Undo is persisted too')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('a cross-day conflict can be dismissed with Escape without losing the draft', async () => {
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [{ id: 'rest', label: 'Quiet time', start: '13:00', end: '14:00', days: [] }], reminders: { enabled: false } },
+    schedule: { days: { [today]: [{ id: 'draft-block', title: 'Draft block', time: '10:00', duration: 60, status: 'planned' }], [tomorrow]: [] }, history: [] },
+  }
+  const { window, $, click, type, submit, key, state } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    click('[data-event="draft-block"]')
+    type('#block-date', tomorrow)
+    type('#block-name', 'Careful move')
+    type('#block-start', '13:00')
+    $('#block-start').focus()
+    submit('#schedule-block-form')
+    await settle()
+    assert.match($('[data-modal-box]').textContent, /Protected: Quiet time/)
+    key('Escape')
+    await settle()
+    assert.ok($('#schedule-block-form'), 'Escape closes only the confirmation, not the editor')
+    assert.equal($('#block-name').value, 'Careful move')
+    assert.equal($('#block-date').value, tomorrow)
+    assert.equal(window.document.activeElement.id, 'block-start', 'focus returns to the original editor control')
+    assert.ok(state().schedule.days[today].some((block) => block.id === 'draft-block'), 'cancellation preserves the source')
+    assert.equal(state().schedule.days[tomorrow].length, 0, 'cancellation does not alter the destination')
+    submit('#schedule-block-form')
+    await settle()
+    click('[data-modal-box] [data-modal-close]')
+    await settle()
+    assert.equal($('#block-name').value, 'Careful move', 'the close button also restores the draft')
+    submit('#schedule-block-form')
+    await settle()
+    const backdrop = $('[data-modal-backdrop]')
+    backdrop.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    await settle()
+    assert.equal($('#block-name').value, 'Careful move', 'backdrop dismissal also restores the draft')
+    submit('#schedule-block-form')
+    await settle()
+    click('[data-confirm]')
+    await settle()
+    assert.equal(state().schedule.days[today].some((block) => block.id === 'draft-block'), false)
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.id === 'draft-block'))
+    assert.equal(state().settings.protectedTime[0].label, 'Quiet time', 'the protected window is not removed')
+  } finally {
+    window.close()
+  }
+})
+
+test('editing a linked mission across days keeps its schedule and metadata in sync', async () => {
+  const seed = {
+    version: 9,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    tasks: [{ id: 'edit-task', title: 'Original mission', date: today, time: '10:00', estimateMinutes: 30, cat: 'work', status: 'ready', done: false, protected: false, flexible: true }],
+    schedule: { days: {
+      [today]: [{ id: 'task:edit-task', taskId: 'edit-task', sourceId: 'edit-task', title: 'Original mission', time: '10:00', duration: 30, cat: 'work', status: 'planned', protected: false, flexible: true }],
+      [tomorrow]: [],
+    }, history: [] },
+  }
+  const { window, $, click, type, submit, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    click('[data-event="task:edit-task"]')
+    type('#task-date', tomorrow)
+    type('#task-title', 'Renamed mission')
+    type('#task-time', '11:30')
+    type('#task-estimate', '45')
+    $('#task-cat').value = 'learning'
+    $('#task-cat').dispatchEvent(new window.Event('change', { bubbles: true }))
+    $('#task-protected').checked = true
+    $('#task-flexible').checked = false
+    submit('#task-form')
+    await settle()
+    const task = state().tasks.find((item) => item.id === 'edit-task')
+    assert.equal(task.date, tomorrow)
+    assert.equal(task.time, '11:30')
+    assert.equal(task.estimateMinutes, 45)
+    assert.equal(task.title, 'Renamed mission')
+    assert.equal(task.cat, 'learning')
+    assert.equal(task.protected, true)
+    assert.equal(task.flexible, false)
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.title === task.title))
+    assert.equal(state().schedule.days[today].some((block) => block.taskId === task.id), false)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('a destination with the same block does not overwrite either day', async () => {
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    schedule: { days: {
+      [today]: [{ id: 'shared-id', title: 'Today version', time: '10:00', duration: 60, status: 'planned' }],
+      [tomorrow]: [{ id: 'shared-id', title: 'Tomorrow version', time: '15:00', duration: 60, status: 'planned' }],
+    }, history: [] },
+  }
+  const { window, $, click, type, submit, state } = await boot({ seed })
+  try {
+    const before = JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[tomorrow] })
+    window.CC.switchView('schedule')
+    click('[data-event="shared-id"]')
+    type('#block-date', tomorrow)
+    submit('#schedule-block-form')
+    await settle()
+    assert.equal(JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[tomorrow] }), before)
+    assert.ok($('#schedule-block-form'), 'the user can choose another date')
+    assert.match($('#schedule-block-form [role="alert"]').textContent, /already on that day/i, 'the warning is visible inside the editor')
+  } finally {
+    window.close()
+  }
+})
+
+test('week-dragging a mission checks protected time and can be undone on both days', async () => {
+  const target = addDays(today, weekdayOf(today) === 0 ? -1 : 1)
+  const staleDay = addDays(today, 8)
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [{ id: 'rest', label: 'Quiet time', start: '09:30', end: '10:30', days: [weekdayOf(target)] }], reminders: { enabled: false } },
+    tasks: [{ id: 'drag-task', title: 'A mission to move', date: today, time: '10:00', estimateMinutes: 30, status: 'ready', done: false }],
+    schedule: { days: {
+      [today]: [{ id: 'task:drag-task', taskId: 'drag-task', sourceId: 'drag-task', title: 'A mission to move', time: '10:00', duration: 30, status: 'planned' }],
+      [target]: [{ id: 'keep-block', title: 'Keep this', time: '15:00', duration: 30, status: 'planned' }],
+      [staleDay]: [{ id: 'stale-copy', taskId: 'drag-task', title: 'A stale occurrence', time: '10:00', duration: 30, status: 'planned' }],
+    }, history: [] },
+  }
+  const { window, $, click, state, errors } = await boot({ seed })
+  try {
+    const before = JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[target], stale: state().schedule.days[staleDay] })
+    const beforeTask = JSON.stringify(state().tasks.find((task) => task.id === 'drag-task'))
+    window.CC.switchView('schedule')
+    click('[data-calendar-mode="week"]')
+    const drop = () => {
+      const event = new window.Event('drop', { bubbles: true, cancelable: true })
+      event.dataTransfer = { getData: () => JSON.stringify({ id: 'task:drag-task', date: today }) }
+      $(`[data-drop-date="${target}"]`).dispatchEvent(event)
+    }
+    drop()
+    await settle()
+    assert.match($('[data-modal-box]').textContent, /Protected: Quiet time/, 'a dragged mission must not bypass protection')
+    click('[data-cancel]')
+    await settle()
+    assert.equal(JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[target], stale: state().schedule.days[staleDay] }), before)
+    assert.equal(state().tasks.find((task) => task.id === 'drag-task').date, today)
+    drop()
+    await settle()
+    click('[data-confirm]')
+    await settle()
+    assert.equal(state().tasks.find((task) => task.id === 'drag-task').date, target)
+    assert.equal(state().schedule.days[today].some((block) => block.taskId === 'drag-task'), false)
+    assert.ok(state().schedule.days[target].some((block) => block.taskId === 'drag-task'))
+    assert.equal(state().schedule.days[staleDay].some((block) => block.taskId === 'drag-task'), false, 'stale dated copies do not reappear')
+    assert.equal(state().settings.protectedTime[0].label, 'Quiet time')
+    click('#toast-container .toast-action')
+    await settle()
+    assert.equal(JSON.stringify({ from: state().schedule.days[today], to: state().schedule.days[target], stale: state().schedule.days[staleDay] }), before)
+    assert.equal(JSON.stringify(state().tasks.find((task) => task.id === 'drag-task')), beforeTask, 'Undo restores the mission and its history')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('Undo restores recurring days without creating frozen overrides', async () => {
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    timetables: { ssc_cgl_2027: [{ id: 'recurring-block', title: 'Study block', time: '10:00', duration: 30, days: [weekdayOf(today)] }] },
+    schedule: { days: {}, history: [] },
+  }
+  const { window, $, click, type, submit, state } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    assert.ok($('[data-event="recurring-block"]'))
+    assert.equal(Object.hasOwn(state().schedule.days, today), false)
+    assert.equal(Object.hasOwn(state().schedule.days, tomorrow), false)
+    click('[data-event="recurring-block"]')
+    type('#block-date', tomorrow)
+    submit('#schedule-block-form')
+    await settle()
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.id === 'recurring-block'))
+    click('#toast-container .toast-action')
+    await settle()
+    assert.equal(Object.hasOwn(state().schedule.days, today), false, 'the original template-based day is unfrozen')
+    assert.equal(Object.hasOwn(state().schedule.days, tomorrow), false, 'the destination is unfrozen too')
+    assert.equal(state().timetables.ssc_cgl_2027[0].id, 'recurring-block', 'the recurring template was never changed')
+  } finally {
+    window.close()
+  }
+})
+
+test('Undo does not erase schedule edits made after a cross-day move', async () => {
+  const seed = {
+    version: 8,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    schedule: { days: { [today]: [{ id: 'move-first', title: 'Move first', time: '10:00', duration: 30, status: 'planned' }], [tomorrow]: [] }, history: [] },
+  }
+  const { window, $, click, type, submit, state } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    click('[data-event="move-first"]')
+    type('#block-date', tomorrow)
+    submit('#schedule-block-form')
+    await settle()
+    const oldUndo = $('#toast-container .toast-action')
+    click('[data-add-block]')
+    type('#block-name', 'Added after the move')
+    type('#block-start', '16:00')
+    submit('#schedule-block-form')
+    await settle()
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.title === 'Added after the move'))
+    click(oldUndo)
+    await settle()
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.id === 'move-first'))
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.title === 'Added after the move'), 'a later commitment was not erased')
+    assert.match($('#toast-container').textContent, /schedule changed after this move/i)
+  } finally {
+    window.close()
+  }
+})
+
+test('same-day Undo restores a template-based day without freezing it', async () => {
+  const seed = {
+    version: 9,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    timetables: { ssc_cgl_2027: [{ id: 'template-today', title: 'Study time', time: '10:00', duration: 30, days: [weekdayOf(today)] }] },
+    schedule: { days: {}, history: [] },
+  }
+  const { window, $, click, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    const event = $('[data-event="template-today"]')
+    event.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }))
+    await settle()
+    assert.ok(Object.hasOwn(state().schedule.days, today))
+    click('#toast-container .toast-action')
+    await settle()
+    assert.equal(Object.hasOwn(state().schedule.days, today), false, 'Undo returns to the recurring template')
+    assert.equal(state().timetables.ssc_cgl_2027[0].time, '10:00')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('an older same-day Undo cannot erase a more recent schedule edit', async () => {
+  const seed = { version: 9, onboarding: { seen: true }, settings: { protectedTime: [], reminders: { enabled: false } }, schedule: { days: { [today]: [] }, history: [] } }
+  const { window, $, click, type, submit, state, errors } = await boot({ seed })
+  try {
+    window.CC.switchView('schedule')
+    click('[data-add-block]')
+    type('#block-name', 'First commitment')
+    type('#block-start', '10:00')
+    submit('#schedule-block-form')
+    await settle()
+    const olderUndo = $('#toast-container .toast-action')
+    click('[data-add-block]')
+    type('#block-name', 'Later commitment')
+    type('#block-start', '12:00')
+    submit('#schedule-block-form')
+    await settle()
+    click(olderUndo)
+    await settle()
+    assert.ok(state().schedule.days[today].some((block) => block.title === 'First commitment'))
+    assert.ok(state().schedule.days[today].some((block) => block.title === 'Later commitment'))
+    assert.match($('#toast-container').textContent, /schedule changed after this edit/i)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('planner Undo restores existing missions and keeps new missions unscheduled', async () => {
+  const seed = {
+    version: 9,
+    onboarding: { seen: true },
+    settings: { protectedTime: [], reminders: { enabled: false } },
+    tasks: [{ id: 'plan-existing', title: 'Existing mission', date: tomorrow, time: null, estimateMinutes: 30, status: 'ready', done: false, inbox: false }],
+    timetables: { ssc_cgl_2027: [] },
+    schedule: { days: {}, history: [] },
+  }
+  const { window, $, click, type, submit, state, errors } = await boot({ seed })
+  try {
+    const beforeTask = JSON.stringify(state().tasks.find((task) => task.id === 'plan-existing'))
+    window.CC.openDayPlanner({ date: tomorrow })
+    type('#plan-start', '09:00')
+    type('#plan-end', '18:00')
+    type('#plan-tasks', 'New planned mission | 30')
+    submit('#day-plan-form')
+    assert.ok($('[data-apply]'))
+    click('[data-apply]')
+    await settle()
+    assert.ok(state().schedule.days[tomorrow].some((block) => block.taskId === 'plan-existing'))
+    const created = state().tasks.find((task) => task.title === 'New planned mission')
+    assert.ok(created?.time)
+    click('#toast-container .toast-action')
+    await settle()
+    assert.equal(Object.hasOwn(state().schedule.days, tomorrow), false, 'the template-based day stays unfrozen')
+    assert.equal(JSON.stringify(state().tasks.find((task) => task.id === 'plan-existing')), beforeTask)
+    assert.equal(state().tasks.find((task) => task.id === created.id).time, null, 'the new mission is kept without a scheduled time')
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('protected-time and mission validation feedback stays visible inside the editor', async () => {
+  const seed = { version: 9, onboarding: { seen: true }, settings: { protectedTime: [], reminders: { enabled: false } } }
+  const { window, $, click, type, submit, state, errors } = await boot({ seed })
+  try {
+    window.CC.openProtectedModal()
+    type('#protected-label', 'Rest')
+    type('#protected-start', '09:00')
+    type('#protected-end', '09:00')
+    submit('#protected-form')
+    assert.match($('#protected-form [role="alert"]').textContent, /different start and end times/)
+    assert.equal(state().settings.protectedTime.length, 0)
+    type('#protected-end', '10:00')
+    assert.equal($('#protected-form [role="alert"]'), null, 'correcting a field clears the message')
+    submit('#protected-form')
+    await settle()
+    assert.equal(state().settings.protectedTime[0].label, 'Rest')
+
+    window.CC.openTaskModal()
+    type('#task-title', 'Timed mission')
+    type('#task-date', '')
+    type('#task-time', '11:00')
+    submit('#task-form')
+    await settle()
+    assert.match($('#task-form [role="alert"]').textContent, /date for a timed mission/)
+    type('#task-date', tomorrow)
+    assert.equal($('#task-form [role="alert"]'), null)
+    submit('#task-form')
+    await settle()
+    assert.ok(state().tasks.some((task) => task.title === 'Timed mission'))
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('whitespace-only names in settings, goals and projects receive inline feedback', async () => {
+  const { window, $, type, submit, state, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    const cases = [
+      { open: 'openProtectedModal', form: '#protected-form', field: '#protected-label', name: 'Quiet morning', entries: (s) => s.settings.protectedTime, key: 'label' },
+      { open: 'openCategoryModal', form: '#category-form', field: '#category-name', name: 'Creative work', entries: (s) => s.categories, key: 'name' },
+      { open: 'openGoalModal', form: '#goal-form', field: '#goal-title', name: 'A clear goal', entries: (s) => s.goals, key: 'title' },
+      { open: 'openProjectModal', form: '#project-form', field: '#project-title', name: 'A clear project', entries: (s) => s.projects, key: 'title' },
+    ]
+    for (const entry of cases) {
+      const before = entry.entries(state()).length
+      window.CC[entry.open]()
+      type(entry.field, '   ')
+      submit(entry.form)
+      assert.match($(`${entry.form} [role="alert"]`).textContent, /name|title/)
+      assert.equal(window.document.activeElement, $(entry.field), 'focus returns to the field')
+      assert.equal(entry.entries(state()).length, before)
+      type(entry.field, entry.name)
+      assert.equal($(`${entry.form} [role="alert"]`), null, 'typing clears the error')
+      submit(entry.form)
+      await settle()
+      assert.ok(entry.entries(state()).some((item) => item[entry.key] === entry.name))
+    }
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('HYB Studio gives inline validation feedback and accepts the corrected plan', async () => {
+  const { window, $, type, submit, state, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.switchView('hyb')
+    submit('#hyb-studio-quick')
+    assert.match($('#hyb-studio-quick [role="alert"]').textContent, /plan a name/)
+    type('#hyb-studio-input', 'A study plan')
+    assert.equal($('#hyb-studio-quick [role="alert"]'), null)
+    submit('#hyb-studio-quick')
+    await settle()
+    assert.ok(state().hyb.plans.some((plan) => plan.title === 'A study plan'))
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('planner and routine editors explain invalid input without hiding it behind the modal', async () => {
+  const seed = { version: 9, onboarding: { seen: true }, settings: { protectedTime: [], reminders: { enabled: false } } }
+  const { window, $, click, type, submit, state } = await boot({ seed })
+  try {
+    window.CC.openDayPlanner({ date: tomorrow })
+    type('#plan-start', '15:00')
+    type('#plan-end', '12:00')
+    submit('#day-plan-form')
+    assert.match($('#day-plan-form [role="alert"]').textContent, /end after it starts/)
+    type('#plan-end', '16:00')
+    submit('#day-plan-form')
+    assert.match($('#day-plan-form [role="alert"]').textContent, /at least one mission/)
+    type('#plan-tasks', 'Read one chapter | 30')
+    submit('#day-plan-form')
+    await settle()
+    assert.ok($('[data-apply]'), 'valid input reaches the proposal')
+    window.CC.closeModal()
+
+    window.CC.openRoutineModal()
+    type('#routine-title', 'Evening reset')
+    submit('#routine-form')
+    assert.match($('#routine-form [role="alert"]').textContent, /at least one activity/)
+    click('[data-activity-add]')
+    type('[data-activity-title]', 'Take a walk')
+    submit('#routine-form')
+    await settle()
+    assert.ok(state().routines.some((routine) => routine.title === 'Evening reset'))
+  } finally {
+    window.close()
+  }
+})
+
+test('quick capture, HYB and ritual validation messages remain with their forms', async () => {
+  const seed = { version: 9, onboarding: { seen: true }, settings: { protectedTime: [], reminders: { enabled: false } } }
+  const { window, $, type, submit, state } = await boot({ seed })
+  try {
+    window.CC.openQuickCapture()
+    submit('#capture-form')
+    assert.match($('#capture-form [role="alert"]').textContent, /Type what needs doing/)
+    type('#capture-title', 'Capture the idea')
+    assert.equal($('#capture-form [role="alert"]'), null)
+    submit('#capture-form')
+    await settle()
+    assert.ok(state().tasks.some((task) => task.title === 'Capture the idea'))
+
+    window.CC.openHybDeck()
+    await settle()
+    submit('#hyb-quick-form')
+    assert.match($('#hyb-quick-form [role="alert"]').textContent, /plan a name/)
+    type('#hyb-quick-input', 'Read later')
+    assert.equal($('#hyb-quick-form [role="alert"]'), null)
+    submit('#hyb-quick-form')
+    await settle()
+    assert.ok(state().hyb.plans.some((plan) => plan.title === 'Read later'))
+    window.CC.closeHybDeck()
+
+    window.CC.openHybPlanModal()
+    submit('#hyb-plan-form')
+    assert.match($('#hyb-plan-form [role="alert"]').textContent, /plan needs a name/)
+    type('#hyb-title', 'Study plan')
+    submit('#hyb-plan-form')
+    await settle()
+    assert.ok(state().hyb.plans.some((plan) => plan.title === 'Study plan'))
+
+    window.CC.openRitualEditor()
+    submit('#ritual-form')
+    assert.match($('#ritual-form [role="alert"]').textContent, /rule a name/)
+    type('#ritual-title', 'A mindful start')
+    submit('#ritual-form')
+    await settle()
+    assert.ok(state().rituals.rituals.some((ritual) => ritual.title === 'A mindful start'))
+  } finally {
+    window.close()
+  }
+})
+
+test('an invalid custom focus duration is visible and cannot launch the old duration', async () => {
+  const { window, $, click, type, state } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.openFocusMode()
+    click('[data-custom]')
+    type('#focus-custom-minutes', '0')
+    click('#focus-start')
+    assert.ok($('#focus-start'), 'an invalid value cannot launch a session')
+    assert.match($('#focus-presets [role="alert"]').textContent, /between 1 and 600/)
+    assert.equal(state().focus.active, null)
+    type('#focus-custom-minutes', '45')
+    assert.equal($('#focus-presets [role="alert"]'), null)
+    $('#focus-custom-minutes').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    click('#focus-start')
+    await settle()
+    assert.match($('.focus-overlay').textContent, /45 MINUTES/)
+  } finally {
+    window.close()
+  }
+})
+
+test('Focus Room validates a custom duration before starting', async () => {
+  const { window, $, click, type, state, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.switchView('focus')
+    type('#room-custom', '0')
+    click('[data-room-start]')
+    assert.equal(state().focus.active, null, 'invalid input cannot start the previous duration')
+    assert.match($('#view-focus [role="alert"]').textContent, /between 1 and 600/)
+    assert.equal(window.document.activeElement, $('#room-custom'))
+    type('#room-custom', '37')
+    assert.equal($('#view-focus [role="alert"]'), null)
+    click('[data-room-start]')
+    assert.equal(state().focus.active.plannedMinutes, 37)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('both focus pickers accept the boundary durations and reject values above them', async () => {
+  for (const surface of ['room', 'overlay']) {
+    for (const minutes of [1, 600]) {
+      const { window, $, click, type, state, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+      try {
+        if (surface === 'room') window.CC.switchView('focus')
+        else { window.CC.openFocusMode(); click('[data-custom]') }
+        const input = surface === 'room' ? '#room-custom' : '#focus-custom-minutes'
+        const start = surface === 'room' ? '[data-room-start]' : '#focus-start'
+        const alert = surface === 'room' ? '#view-focus [role="alert"]' : '#focus-presets [role="alert"]'
+        type(input, '601')
+        click(start)
+        assert.match($(alert).textContent, /between 1 and 600/)
+        assert.equal(state().focus.active, null)
+        type(input, String(minutes))
+        assert.equal($(alert), null)
+        click(start)
+        if (surface === 'room') assert.equal(state().focus.active.plannedMinutes, minutes)
+        else assert.match($('.focus-overlay').textContent, new RegExp(`${minutes} MINUTE`))
+        assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+      } finally {
+        window.close()
+      }
+    }
+  }
+})
+
+test('Focus Room keeps its controls stable when custom minutes lose focus', async () => {
+  const { window, $, click, type, state, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.switchView('focus')
+    const input = type('#room-custom', '42')
+    input.dispatchEvent(new window.Event('change', { bubbles: true }))
+    assert.equal($('#room-custom'), input, 'a change does not replace the input and start button')
+    click('[data-room-start]')
+    assert.equal(state().focus.active.plannedMinutes, 42)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('selecting a focus preset replaces an invalid custom duration', async () => {
+  const { window, $, click, type, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.openFocusMode()
+    click('[data-custom]')
+    type('#focus-custom-minutes', '0')
+    $('#focus-custom-minutes').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    assert.ok($('#focus-presets [role="alert"]'))
+    click('#focus-presets [data-minutes="50"]')
+    assert.equal($('#focus-custom-minutes'), null)
+    assert.equal($('#focus-presets [role="alert"]'), null)
+    click('#focus-start')
+    assert.match($('.focus-overlay').textContent, /50 MINUTES/)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('leaving a valid custom duration keeps the next control usable', async () => {
+  const { window, $, click, type, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.openFocusMode()
+    click('[data-custom]')
+    type('#focus-custom-minutes', '42')
+    $('#focus-task').focus()
+    assert.equal(window.document.activeElement, $('#focus-task'))
+    assert.ok($('#focus-custom-minutes'), 'blur does not move controls underneath an incoming click')
+    click('#focus-start')
+    assert.match($('.focus-overlay').textContent, /42 MINUTES/)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('removing a focused custom-duration field does not reenter its blur handler', async () => {
+  const { window, $, click, type, errors } = await boot({ seed: { version: 9, onboarding: { seen: true } } })
+  try {
+    window.CC.openFocusMode()
+    const withSynchronousBlur = () => {
+      const input = $('#focus-custom-minutes')
+      const remove = input.remove.bind(input)
+      let calls = 0
+      input.remove = () => {
+        calls++
+        if (calls === 1) input.dispatchEvent(new window.FocusEvent('blur'))
+        remove()
+      }
+      return () => calls
+    }
+    click('[data-custom]')
+    type('#focus-custom-minutes', '45')
+    let removalCount = withSynchronousBlur()
+    $('#focus-custom-minutes').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    assert.equal(removalCount(), 1, 'Enter removes the input once')
+    assert.match($('[data-custom]').textContent, /45/)
+
+    click('[data-custom]')
+    type('#focus-custom-minutes', '90')
+    removalCount = withSynchronousBlur()
+    $('#focus-custom-minutes').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    assert.equal(removalCount(), 1, 'Escape removes the input once')
+    assert.match($('[data-custom]').textContent, /45/, 'Escape does not commit the draft')
+
+    click('[data-custom]')
+    type('#focus-custom-minutes', '30')
+    removalCount = withSynchronousBlur()
+    click('#focus-start')
+    assert.equal(removalCount(), 1, 'starting directly removes the input once')
+    assert.match($('.focus-overlay').textContent, /30 MINUTES/)
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('forecast labels match visible days and chart data is available for every horizon', async () => {
+  const { window, $, $$, click, errors } = await boot()
+  try {
+    window.CC.switchView('forecast')
+    await settle()
+    for (const [days, heading] of [[7, /next week/i], [14, /next two weeks/i], [30, /next 30 days/i]]) {
+      click(`[data-forecast-horizon="${days}"]`)
+      await settle()
+      assert.match($('#view-forecast h1').textContent, heading)
+      const dayButtons = $$('#view-forecast .forecast-days button')
+      assert.equal(dayButtons.length, days)
+      const day = dayButtons[0]
+      assert.equal(day.getAttribute('aria-label'), null, 'the name comes from the visible day text')
+      assert.match(day.textContent, /Today/)
+      assert.match(window.document.getElementById(day.getAttribute('aria-describedby')).textContent, /committed/)
+      assert.equal($$('#view-forecast .chart-data tbody tr').length, days)
+    }
+    assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
+  } finally {
+    window.close()
+  }
+})
+
+test('progress offers a twelve-week data table without 84 tab stops', async () => {
+  const { window, $, $$, errors } = await boot()
+  try {
+    window.CC.switchView('progress')
+    await settle()
+    assert.equal($$('#analytics-heatmap .heat-cell').length, 84)
+    assert.equal($('#analytics-heatmap .analytics-heatmap').getAttribute('aria-hidden'), 'true')
+    assert.equal($$('#analytics-heatmap .heat-cell[tabindex]').length, 0)
+    const details = $('#analytics-heatmap details')
+    assert.match(details.querySelector('summary').textContent, /12-week activity data/)
+    assert.equal(details.querySelectorAll('tbody tr').length, 84)
+    assert.match(details.querySelector('tbody tr:last-child').textContent, new RegExp(today))
+    assert.equal($$('#view-progress .chart-data').length, 3, 'charts and heatmap all expose their underlying data')
     assert.equal(errors.length, 0, `errors: ${errors.join(' | ')}`)
   } finally {
     window.close()

@@ -21,7 +21,8 @@ import { diffDays } from '../dates.js'
  *            intention: any }}
  */
 export function executiveBriefing(state, ctx) {
-  const base = buildBriefing(state, { todayKey: ctx.todayKey, now: ctx.now })
+  // Use the same schedule snapshot as the command strip and daily briefing.
+  const base = buildBriefing(state, { todayKey: ctx.todayKey, now: ctx.now, blocks: ctx.blocks })
 
   const objectives = objectivesBrief(state, ctx)
 
@@ -71,8 +72,8 @@ export function executiveBriefing(state, ctx) {
   return {
     greeting: base.greeting,
     situation: situationSummary(ctx),
-    nextMove: base.command
-      ? { title: base.command.title, reason: base.command.reason, time: base.command.time || null }
+    nextMove: base.focus && base.focus.kind !== 'clear'
+      ? { title: base.focus.title, reason: base.focus.reason, time: base.focus.time || null }
       : null,
     objectives,
     deadlines,

@@ -13,7 +13,7 @@
    the Schedule or the Studio is instantly true here too.
    ------------------------------------------------------------------------- */
 
-import { closeModal, confirmDialog, escapeHtml, openModal, qs, qsa, toast } from '../core/dom.js'
+import { closeModal, confirmDialog, escapeHtml, formFeedback, openModal, qs, qsa, toast } from '../core/dom.js'
 import { commit, currentDayKey, state } from '../core/store.js'
 import { on } from '../core/bus.js'
 import {
@@ -67,7 +67,8 @@ export function refreshHybTriggers() {
   }
   for (const node of qsa(document, '[data-hyb-trigger]')) {
     node.classList.toggle('has-plans', open.length > 0)
-    node.setAttribute('aria-label', `HYB · ${label}`)
+    const prefix = node.querySelector('[data-hyb-count]') ? 'HYB' : 'HYB · add a plan'
+    node.setAttribute('aria-label', `${prefix} ${label}`)
     node.title = next ? `HYB — ${label}. Next: ${next.plan.title} (${next.reason.toLowerCase()}).` : `HYB — ${label}.`
   }
   document.getElementById('hyb-live-dot')?.classList.toggle('hidden', !next)
@@ -124,7 +125,7 @@ function paintDeck() {
     <aside class="hyb-deck" role="dialog" aria-modal="true" aria-labelledby="hyb-deck-title">
       <header class="hyb-deck-head">
         <div class="hyb-lockup">
-          <span class="hyb-mark" aria-hidden="true">HYB</span>
+          <span class="hyb-mark" aria-hidden="true"></span>
           <div class="hyb-lockup-copy">
             <strong id="hyb-deck-title">Hybrid plans</strong>
             <small>${escapeHtml(deckSubtitle(stats))}</small>
@@ -384,8 +385,8 @@ function bindDeck(root, today) {
     const parsed = parseHybInput(text, { todayKey: today, categories: state.categories })
     const fallbackDate = isValidKey(dateField?.value) ? dateField.value : today
     if (!parsed.title && !lane) {
-      toast('Give the plan a name first.', 'info')
       input?.focus()
+      formFeedback(form, 'Give the plan a name first.')
       return
     }
     // Set the deck's position first: the commit repaints the deck for us.
@@ -701,7 +702,7 @@ function bindPlanForm(box, existing) {
 
   qs(box, '[data-hyb-add-step]')?.addEventListener('click', () => {
     if (draft.steps.length >= 30) {
-      toast('Thirty steps is plenty for one plan.', 'info')
+      formFeedback(box, 'Thirty steps is plenty for one plan.')
       return
     }
     draft.steps.push({ id: `step-${Date.now().toString(36)}-${draft.steps.length}`, title: '', done: false })
@@ -788,8 +789,9 @@ function bindPlanForm(box, existing) {
     event.preventDefault()
     const values = readForm()
     if (!values.title) {
-      toast('A plan needs a name.', 'error')
-      qs(box, '#hyb-title')?.focus()
+      const titleField = qs(box, '#hyb-title')
+      titleField?.focus()
+      formFeedback(box, 'A plan needs a name.', titleField)
       return
     }
     if (existing) updateHybPlan(existing.id, values, { message: `Plan saved · ${values.title}` })
@@ -826,7 +828,7 @@ function bindPlanForm(box, existing) {
     if (!existing) return
     const values = readForm()
     if (!values.title) {
-      toast('A plan needs a name before it becomes a mission.', 'error')
+      formFeedback(box, 'A plan needs a name before it becomes a mission.')
       return
     }
     updateHybPlan(existing.id, values, { message: '' })

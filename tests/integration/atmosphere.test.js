@@ -81,6 +81,13 @@ test('the dashboard renders the editorial hero, the command line and three colum
   const expected = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening'
   assert.ok(heading.textContent.toLowerCase().includes(expected), `the hero greets the ${expected} at ${hour}:00`)
   assert.ok(hero.querySelector('.atmo-switch[role="radiogroup"]'), 'the manual selector is in the hero')
+  const auto = hero.querySelector('[data-atmosphere-choice="auto"]')
+  assert.equal(auto.querySelector('.atmo-name').textContent, 'Auto', 'automatic mode is named for the preference, not the current room')
+  assert.match(auto.querySelector('.atmo-switch-label').textContent, /Morning|Afternoon|Evening/, 'the current room is supplementary')
+  assert.match($('.brand-avatar').getAttribute('aria-label'), /^A .*Profile and settings/, 'the avatar name includes its visible initial')
+  assert.match($('#command-search').getAttribute('aria-label'), /Search anything ⌘ K/, 'the search name includes its visible text and shortcut')
+  assert.equal($('#quick-add-btn').getAttribute('aria-label'), 'New mission', 'the quick action name matches its visible label')
+  assert.equal($('#view-dashboard .metric-strip-sr').getAttribute('role'), 'group', 'the named metrics form an accessible group')
 
   const command = $('#view-dashboard .atmo-command')
   assert.ok(command, 'the command panel exists')
@@ -148,10 +155,14 @@ test('auto hands control back to the clock', async () => {
 test('the dashboard photographs are translucent layers the CSS can fade', () => {
   const layers = $$('#atmosphere .atmo-layer')
   assert.equal(layers.length, 3, 'all three environments are mounted')
-  for (const layer of layers) {
-    assert.match(layer.getAttribute('style') || '', /background-image:url\(/, `${layer.dataset.layer} has a photograph`)
+  const active = layers.filter((layer) => layer.classList.contains('is-active'))
+  assert.equal(active.length, 1, 'exactly one is visible')
+  assert.match(active[0].getAttribute('style') || '', /background-image:\s*url\(/, 'the visible layer has a photograph')
+  // Unvisited layers are intentionally left empty until needed; eager URLs
+  // would download all three full-screen backgrounds on first paint.
+  for (const layer of layers.filter((item) => item.getAttribute('style'))) {
+    assert.match(layer.getAttribute('style'), /background-image:\s*url\(/, `${layer.dataset.layer} keeps a valid photograph when visited`)
   }
-  assert.equal(layers.filter((l) => l.classList.contains('is-active')).length, 1, 'exactly one is visible')
 })
 
 test('leaving the dashboard keeps the atmosphere out of the workspace views', async () => {

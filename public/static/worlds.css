@@ -31,13 +31,13 @@
   transition:opacity 900ms cubic-bezier(.4,0,.2,1);
 }
 .scene-layer.is-active{opacity:1}
-:root[data-scene=day]    .scene-static{background-image:url('/assets/atmospheres/myday/penthouse-sunrise-sm.webp');background-position:center 48%}
+:root[data-scene=day]    .scene-static{background-image:url('/assets/atmospheres/myday/morning-desk-sm.webp');background-position:center 48%}
 :root[data-scene=missions] .scene-static{background-image:url('/assets/atmospheres/missions/mountain-workspace-sm.webp');background-position:center 58%}
-:root[data-scene=goals]  .scene-static{background-image:url('/assets/atmospheres/goals/coastal-villa-sm.webp');background-position:center 54%}
+:root[data-scene=goals]  .scene-static{background-image:url('/assets/atmospheres/goals/coastal-path-sm.webp');background-position:center 54%}
 :root[data-scene=projects] .scene-static{background-image:url('/assets/atmospheres/projects/creative-studio-sm.webp');background-position:center 56%}
 :root[data-scene=terrace] .scene-static{background-image:url('/assets/atmospheres/calendar/resort-terrace-sm.webp');background-position:center 54%}
 :root[data-scene=study]  .scene-static{background-image:url('/assets/atmospheres/focus/private-study-night-sm.webp');background-position:center 58%}
-:root[data-scene=lounge] .scene-static{background-image:url('/assets/atmospheres/briefing/hotel-lounge-morning-sm.webp');background-position:center 52%}
+:root[data-scene=lounge] .scene-static{background-image:url('/assets/atmospheres/briefing/writing-desk-sm.webp');background-position:center 52%}
 :root[data-scene=writing] .scene-static{background-image:url('/assets/atmospheres/journal/writing-room-sm.webp');background-position:center 54%}
 :root[data-scene=garden] .scene-static{background-image:url('/assets/atmospheres/rituals/discipline-garden-sm.webp');background-position:center 56%}
 
@@ -676,7 +676,7 @@
 }
 .briefing-panel::before{
   content:'';position:absolute;inset:0;pointer-events:none;
-  background:url('/assets/atmospheres/briefing/hotel-lounge-morning-sm.webp') center 45%/cover no-repeat;
+  background:url('/assets/atmospheres/briefing/writing-desk-sm.webp') center 45%/cover no-repeat;
   opacity:.22;
 }
 .briefing-panel>*{position:relative;z-index:1}
@@ -1019,7 +1019,7 @@
   font-size:12px;color:var(--ink-muted);
 }
 .ritual-preview .ritual-tick{pointer-events:none}
-.ritual-preview.is-empty{border-style:dashed;color:var(--ink-ghost);font-style:italic}
+.ritual-preview.is-empty{border-style:dashed;color:var(--ink-muted);font-style:italic}
 .ritual-preset-list{display:flex;flex-wrap:wrap;gap:6px}
 .ritual-preset{
   font-size:10.5px;padding:5px 9px;border-radius:999px;
@@ -1152,3 +1152,490 @@
   .ritual-strip-copy{flex:1 1 100%;order:3}
   .ritual-strip .btn-ghost{margin-left:auto}
 }
+
+/* ==========================================================================
+   WORKSPACE READABILITY & RESPONSIVE PASS
+   Keep the photographs, but make the work and its controls the first thing
+   a person can use. These rules deliberately sit after the room compositions.
+   ========================================================================== */
+:root{--t-body:14.5px;--t-meta:12.5px}
+body{font-size:var(--t-body)}
+:root:not([data-scene=villa]){--ink-faint:rgba(240,229,211,.83);--ink-ghost:rgba(240,229,211,.72)}
+:root[data-theme=light],
+:root[data-theme=light]:not([data-scene=villa]){
+  --ink-muted:#594a39;--ink-faint:#665541;--ink-ghost:#6b5844;
+}
+
+/* Settings uses the villa's plain workspace, not the dark photographic stage. */
+:root[data-atmosphere-view=workspace][data-scene=villa] #atmosphere{background:var(--paper)}
+
+/* A stable reading wash gives text a predictable background in either theme. */
+#scene::after{
+  background:
+    linear-gradient(90deg,rgba(9,7,5,.82),rgba(9,7,5,.64) 55%,rgba(9,7,5,.48)),
+    linear-gradient(180deg,rgba(9,7,5,.24),transparent 34%,rgba(9,7,5,.48)),
+    var(--scene-grade,transparent);
+}
+:root[data-theme=light]:not([data-scene=villa]) #scene::after{
+  background:linear-gradient(110deg,rgba(252,247,238,.90),rgba(249,243,232,.83)),var(--scene-grade,transparent);
+}
+:root:not([data-scene=villa]) .card,
+:root:not([data-scene=villa]) .glass-card{
+  background:linear-gradient(155deg,rgba(31,25,19,.91),rgba(17,13,10,.85))!important;
+}
+:root[data-theme=light]:not([data-scene=villa]) .card,
+:root[data-theme=light]:not([data-scene=villa]) .glass-card{
+  background:linear-gradient(155deg,rgba(255,252,247,.97),rgba(248,242,232,.96))!important;
+}
+:root[data-theme=light]:not([data-scene=villa]) #view-day .schedule-summary strong{color:#5b3e1e}
+
+/* The three new scenes keep their subject in view on narrow screens. */
+:root[data-scene=day] .scene-static,#scene-day{background-position:38% 55%}
+:root[data-scene=goals] .scene-static,#scene-goals{background-position:35% 52%}
+:root[data-scene=lounge] .scene-static,#scene-lounge{background-position:35% 58%}
+
+/* Give navigation the vertical space previously occupied by room decoration. */
+.sidebar .sidebar-room,.sidebar .sidebar-focus,.sidebar .local-note,
+.mobile-nav .sidebar-room{display:none}
+.sidebar .brand-lockup{margin-bottom:8px}
+.sidebar .nav-group{margin-bottom:5px}
+.sidebar .nav-label{margin:12px 0 5px;font-size:10px;color:#e5d7c4;opacity:1}
+:root[data-theme] .sidebar .nav-label{color:#e5d7c4;opacity:1}
+.sidebar .nav-label::before{margin-bottom:6px}
+.sidebar .nav-item,:root[data-theme=light] .sidebar .nav-item{color:rgba(249,241,229,.85)}
+.sidebar .nav-item.active-nav,:root[data-theme=light] .sidebar .nav-item.active-nav{color:#fff8ed;background:rgba(208,164,108,.18)}
+.sidebar .brand-name,:root[data-theme=light] .sidebar .brand-name{color:#fff7e9}
+.sidebar-bottom{padding-top:8px}
+.sidebar .briefing-nav{color:#f5eadb}
+.mobile-nav .nav-item,:root[data-theme=light] .mobile-nav .nav-item{color:#f3e9da}
+.mobile-nav .nav-label,:root[data-theme=light] .mobile-nav .nav-label{color:#d8c6aa}
+.mobile-nav-head strong{color:#fff7e9}
+
+/* A compact, consistent chapter opening. Actions are a real column rather
+   than being squeezed into a decorative environment card. */
+:root .view-section > .scene-hero{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  align-items:end;gap:18px 28px;min-height:0!important;
+  margin:0 0 22px;padding:20px 0 20px;
+  border-bottom:1px solid rgba(246,236,220,.23);
+  background:none;box-shadow:none;backdrop-filter:none;
+}
+#view-calendar .scene-hero,#view-schedule .scene-hero{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+:root .scene-hero-main{min-width:0;max-width:72ch;align-self:end}
+:root .scene-hero-mark{margin-bottom:10px;gap:10px}
+:root .scene-hero .eyebrow{font-size:10.5px;letter-spacing:.16em;color:#f0d4a6}
+:root .view-section .scene-hero h1{
+  font-size:clamp(38px,4.1vw,60px)!important;line-height:1.02;
+  max-width:none;margin:0 0 8px;color:#fff8ee;
+}
+:root .scene-hero p.scene-lede{
+  font-family:var(--font-body);font-style:normal;font-size:clamp(14px,1.05vw,16px);
+  line-height:1.55;max-width:64ch;margin:0;color:#f2e8d9;
+}
+:root .scene-hero .scene-facts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0}
+:root .scene-hero .scene-facts>div{display:flex;align-items:baseline;gap:7px;flex:0 1 auto;min-width:0}
+:root .scene-hero .scene-facts dt{font-size:10.5px;letter-spacing:.1em;color:#e2cda9}
+:root .scene-hero .scene-facts dd{font-size:17px;margin:0;color:#fff4df}
+:root .scene-hero .scene-hero-actions{
+  display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;
+  align-self:end;gap:8px;min-width:0;max-width:420px;padding:0;
+}
+:root .scene-hero-actions :is(button,.btn-primary,.btn-ghost){min-height:42px}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero{border-bottom-color:rgba(74,56,36,.22)}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero h1{color:#241c14;text-shadow:none}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero p.scene-lede{color:#4b3e30;text-shadow:none}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero .eyebrow{color:#70481e;text-shadow:none}
+:root[data-theme=light]:not([data-scene=villa]) .scene-index{background:rgba(255,250,241,.75);border-color:#a37a48;color:#70481e}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero .scene-facts dt{color:#665039}
+:root[data-theme=light]:not([data-scene=villa]) .scene-hero .scene-facts dd{color:#3c2a17}
+:root[data-scene=villa] #view-settings .scene-hero{border-bottom-color:var(--rule)}
+:root[data-scene=villa] #view-settings .scene-hero h1{color:var(--ink);text-shadow:none}
+:root[data-scene=villa] #view-settings .scene-hero p.scene-lede{color:var(--ink-muted);text-shadow:none}
+:root[data-scene=villa] #view-settings .scene-hero .eyebrow{color:var(--bronze);text-shadow:none}
+:root[data-scene=villa] #view-settings .scene-facts{display:none}
+:root[data-theme=light][data-scene=villa] #view-settings .scene-index{background:var(--paper-raised);color:#70481e;border-color:#a37a48}
+
+/* Larger reading and action roles without enlarging every decorative label. */
+:root .card :is(.meta,.form-hint,.section-sub),
+:root .settings-section :is(p,small,.form-hint),
+:root .task-title,:root .journal-entry-body,:root .journal-entry-note,
+:root .paper-rec p{font-size:13px;line-height:1.55}
+:root .input-field{font-size:14px;line-height:1.45}
+:root .domain-tab{font-size:11px;letter-spacing:.08em;color:var(--ink-muted)}
+:root:not([data-scene=villa]) .workspace-footer{color:rgba(240,229,211,.75)}
+:root[data-theme=light]:not([data-scene=villa]) .workspace-footer{background:rgba(250,245,236,.92);color:#584a3a;border-top-color:rgba(74,56,36,.18)}
+
+/* Dashboard keeps its dark photographic ink even in the light workspace theme. */
+:root[data-atmosphere-view=dashboard] #atmosphere::after{
+  background:linear-gradient(90deg,rgba(10,8,6,.74),rgba(10,8,6,.43) 70%,rgba(10,8,6,.37)),
+    linear-gradient(180deg,rgba(10,8,6,.22),transparent 36%,rgba(10,8,6,.56)),var(--atmo-grade,transparent);
+}
+:root[data-atmosphere-view=dashboard] .topbar,
+:root[data-atmosphere-view=dashboard] .command-strip{background:rgba(20,16,12,.76)!important}
+:root[data-atmosphere-view=dashboard] :is(#breadcrumb-current,.topbar .icon-btn,.local-status,.command-strip-task){color:#f4eadc}
+:root[data-theme=light] #view-dashboard{
+  --ink:#f7f0e4;--ink-soft:#e8dccb;--ink-muted:#dfd0bc;--ink-faint:#d8c7ae;--ink-ghost:#cbb79c;
+  --text:#f7f0e4;--text-secondary:#e8dccb;--muted:#d0bea7;
+  --bronze:#d7b37d;--gold:#e8c790;--champagne:#f2dec0;
+}
+#view-dashboard .atmo-greeting .greeting-name:empty::after{content:none}
+#view-dashboard .atmo-hero{padding-top:8px;padding-bottom:22px;gap:18px 32px}
+#view-dashboard .atmo-greeting{font-size:clamp(40px,4vw,58px)}
+#view-dashboard .atmo-lead{margin-top:10px;color:#f2e8da}
+#view-dashboard .atmo-intention{margin-top:14px;color:#f4e1c2;background:rgba(22,17,13,.7)}
+#view-dashboard .atmo-dayrail{display:none}
+#view-dashboard .atmo-date{color:#f1d9b3}
+#view-dashboard .atmo-recovery.recovery-card,
+:root[data-theme=light] #view-dashboard .atmo-recovery.recovery-card{background:rgba(36,28,20,.94)}
+/* The dashboard stays dark even in light mode. Its primary buttons have a
+   light fill, so they need dark ink rather than the light-theme white ink. */
+#view-dashboard .btn-primary,#view-dashboard .btn-primary:hover{color:#24190f}
+:root[data-theme=light] .mobile-dock .dock-item{color:rgba(244,233,215,.78)}
+:root[data-theme=light] .mobile-dock .dock-item.is-active{color:#f0ce98}
+
+/* The clock is physically centred within its ring, not after the SVG. */
+#view-focus .focus-room-ring{position:relative;display:grid;place-items:center;flex:none}
+#view-focus .focus-room-ring svg{position:absolute;inset:0;width:100%;height:100%}
+#view-focus .focus-room-clock{position:relative;z-index:1;margin:0;text-align:center;max-width:90%}
+#view-focus .focus-room-clock span{font-size:10px;letter-spacing:.13em}
+#view-focus .focus-room-presets{margin-top:12px}
+#view-focus.focus-room-fullscreen .focus-room-ring{width:min(330px,75vw,48vh);height:auto;aspect-ratio:1}
+
+/* Text belongs in the HYB badge; it is not a 5px decorative dot. */
+#view-forecast .forecast-day-hyb{
+  width:auto;height:auto;border-radius:0;background:none;
+  display:inline-flex;align-items:center;gap:4px;flex:none;
+  color:var(--ink-muted);font-size:12px;line-height:1.35;white-space:nowrap;
+}
+#view-forecast .forecast-day-hyb .icon{width:12px;height:12px;flex:none}
+#view-forecast .forecast-day-meta{font-size:12px;color:var(--ink-muted);display:inline-flex;align-items:center;gap:4px}
+#view-forecast .forecast-day-meta .icon{width:12px;height:12px;flex:none}
+#view-paper .paper-rec,#view-paper .paper-rec-action{min-width:0;max-width:100%}
+#view-paper .paper-rec-action{white-space:normal;overflow-wrap:anywhere;justify-self:start}
+#view-review .review-week{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#view-review .review-week>div{display:flex;flex-direction:column;min-width:0;flex:1 1 180px}
+#view-review .review-week>div span{font-size:12px;color:var(--ink-muted)}
+
+/* Instructions and inset form sections remain readable in both themes. */
+#modal-root .modal-box .form-hint{color:var(--ink-muted)}
+:root[data-theme=light] #modal-root :is(.form-section,.capture-preview){background:var(--bg)}
+
+/* A notification is dismissible and never sits above an open dialog. */
+.toast-dismiss{
+  flex:none;display:grid;place-items:center;width:32px;height:32px;margin:-6px -8px -6px 0;
+  border:0;border-radius:8px;background:transparent;color:inherit;font-size:21px;line-height:1;
+}
+.toast-dismiss:hover,.toast-dismiss:focus-visible{background:var(--glass-interactive-hover);outline:2px solid var(--accent);outline-offset:1px}
+body:has(#modal-root [role=dialog]) .toast-container,
+body:has(#briefing-root [role=dialog]) .toast-container,
+body:has(#focus-root [role=dialog]) .toast-container,
+body:has(#hyb-root:not(.hidden) [role=dialog]) .toast-container,
+body.mobile-nav-open .toast-container,:root.onboarding-open .toast-container{z-index:80}
+
+@media (max-width:900px){
+  :root .view-section > .scene-hero,#view-calendar .scene-hero,#view-schedule .scene-hero{
+    grid-template-columns:minmax(0,1fr);align-items:start;gap:14px;
+  }
+  :root .scene-hero .scene-hero-actions{justify-content:flex-start;max-width:100%;width:100%}
+}
+@media (max-width:767px){
+  :root .view-section > .scene-hero{padding:16px 0 17px;margin-bottom:18px}
+  :root .view-section .scene-hero h1{font-size:clamp(34px,9vw,44px)!important;margin-bottom:8px}
+  :root .scene-hero p.scene-lede{font-size:14px;margin:0}
+  :root .scene-hero .scene-facts{margin-top:12px;gap:7px 16px}
+  :root .scene-hero .scene-hero-actions{gap:8px}
+  :root .scene-hero-actions :is(button,.btn-primary,.btn-ghost){min-height:44px;max-width:100%;white-space:normal}
+  .topbar .icon-btn,.topbar .brand-avatar,.mobile-nav .icon-btn{min-width:44px;min-height:44px}
+  .mobile-nav .nav-item{min-height:44px}
+  .mobile-dock .dock-item{min-height:52px}
+  .domain-tabs .domain-tab{min-height:44px}
+  :root :is(.btn-primary,.btn-ghost,.btn-secondary,.btn-danger){min-height:44px}
+  :root .input-field{font-size:16px}
+  #view-dashboard .atmo-hero{gap:14px;padding:6px 0 18px}
+  #view-dashboard .atmo-greeting{font-size:clamp(38px,10vw,48px)}
+  #view-dashboard .atmo-intention{min-height:44px}
+  #view-dashboard .atmo-hero-aside{display:flex;flex-direction:row;align-items:center;gap:10px 16px}
+  #view-dashboard .atmo-switch-slot{flex:1 0 100%;margin:0}
+  #view-dashboard .atmo-date{margin:0;font-size:10.5px}
+  #view-dashboard .atmo-clock{font-size:24px}
+  #view-dashboard .atmo-brief{margin:0 0 0 auto;min-height:44px}
+  .atmo-setting-row,.atmo-setting-row>*{min-width:0}
+  .atmo-setting-row .atmo-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;width:100%}
+  .atmo-setting-row .atmo-switch button{min-width:0;min-height:44px;padding:0 6px}
+  #view-forecast .forecast-day{display:grid;grid-template-columns:52px minmax(28px,1fr) auto;gap:5px 10px;align-items:center}
+  #view-forecast .forecast-day-head{grid-column:1;grid-row:1 / span 2;min-width:0}
+  #view-forecast .forecast-day-bar{grid-column:2;grid-row:1 / span 2;min-width:0}
+  #view-forecast .forecast-day-meta{grid-column:3;grid-row:1}
+  #view-forecast .forecast-day-hyb{grid-column:3;grid-row:2}
+  #view-forecast .forecast-day-flag{grid-column:3}
+  .toast-container{top:calc(76px + env(safe-area-inset-top));bottom:auto;left:12px;right:auto;align-items:flex-start;max-width:min(340px,calc(100vw - 24px))}
+  .toast{max-width:100%;padding:10px 12px;font-size:13px}
+}
+@media (max-width:380px){
+  #view-dashboard .atmo-switch button{padding-left:6px;padding-right:6px;font-size:10px}
+  #view-dashboard .atmo-brief{margin-left:0}
+}
+
+/* Studio editions change the visual system only after the existing unlock.
+   The theme preference remains in control of light vs dark reading surfaces. */
+:root[data-edition=atelier-300]{--edition-metal:#e1c294}
+:root[data-edition=atelier-400]{--edition-metal:#d2bb8a}
+:root[data-edition=monograph-2000]{--edition-metal:#d7b89a}
+:root[data-edition=obsidian-2000]{--edition-metal:#e6a56b}
+:root[data-theme=light][data-edition=atelier-300]{--edition-metal:#835b2e}
+:root[data-theme=light][data-edition=atelier-400]{--edition-metal:#625436}
+:root[data-theme=light][data-edition=monograph-2000]{--edition-metal:#76543b}
+:root[data-theme=light][data-edition=obsidian-2000]{--edition-metal:#8d481f}
+:root[data-edition] .scene-index{border-color:var(--edition-metal)}
+:root[data-edition] .sidebar .nav-item.active-nav::before{background:var(--edition-metal)}
+:root[data-edition] .view-section :is(.card,.glass-card){border-color:var(--edition-metal)!important}
+
+/* Atelier: soft porcelain shapes and a warm champagne edge. */
+:root[data-edition=atelier-300] :is(.scene-layer,.scene-static,.atmo-layer){filter:sepia(.12) saturate(.88)}
+:root[data-edition=atelier-300] .view-section :is(.card,.glass-card){
+  border-radius:22px!important;background:linear-gradient(145deg,rgba(53,40,28,.94),rgba(29,22,17,.91))!important;
+}
+:root[data-theme=light][data-edition=atelier-300] .view-section:not(#view-dashboard) :is(.card,.glass-card){background:linear-gradient(145deg,#fffaf2,#f1e5d4)!important}
+:root[data-edition=atelier-300] .scene-hero h1{letter-spacing:-.025em}
+
+/* Nocturne: inky blue glass, quieter color and a fine gold line. */
+:root[data-edition=atelier-400] :is(.scene-layer,.scene-static,.atmo-layer){filter:saturate(.72) hue-rotate(8deg) brightness(.86)}
+:root[data-edition=atelier-400] .view-section :is(.card,.glass-card){
+  border-radius:12px!important;background:linear-gradient(145deg,rgba(30,39,52,.96),rgba(12,18,27,.94))!important;
+}
+:root[data-theme=light][data-edition=atelier-400] .view-section:not(#view-dashboard) :is(.card,.glass-card){background:linear-gradient(145deg,#f9faf9,#e9edef)!important}
+:root[data-edition=atelier-400] .sidebar{background:linear-gradient(180deg,#1a2330,#0a1019)!important}
+
+/* Monograph: book-like typography, restrained corners and a folio rule. */
+:root[data-edition=monograph-2000] :is(.scene-layer,.scene-static,.atmo-layer){filter:grayscale(.38) sepia(.12)}
+:root[data-edition=monograph-2000] .view-section :is(.card,.glass-card){
+  border-radius:3px!important;border-left:3px solid var(--edition-metal)!important;
+  background:linear-gradient(145deg,rgba(41,35,29,.97),rgba(22,19,16,.95))!important;
+}
+:root[data-theme=light][data-edition=monograph-2000] .view-section:not(#view-dashboard) :is(.card,.glass-card){background:#faf3e7!important}
+:root[data-edition=monograph-2000][data-signature-font=edition] :is(.scene-hero h1,.atmo-greeting){font-family:Georgia,serif;letter-spacing:-.04em}
+:root[data-edition=monograph-2000] .scene-hero-mark{letter-spacing:.06em}
+
+/* Obsidian: a darker instrument surface with copper signal lines and sans type. */
+:root[data-edition=obsidian-2000] :is(.scene-layer,.scene-static,.atmo-layer){filter:grayscale(.42) contrast(1.08) brightness(.84)}
+:root[data-edition=obsidian-2000] .view-section :is(.card,.glass-card){
+  border-radius:6px!important;border-top:2px solid var(--edition-metal)!important;
+  background:linear-gradient(145deg,rgba(30,31,32,.97),rgba(12,13,14,.96))!important;
+}
+:root[data-theme=light][data-edition=obsidian-2000] .view-section:not(#view-dashboard) :is(.card,.glass-card){background:#f3f2ef!important}
+:root[data-edition=obsidian-2000][data-signature-font=edition] :is(.scene-hero h1,.atmo-greeting){font-family:var(--font-body);font-weight:600;letter-spacing:-.045em}
+:root[data-edition=obsidian-2000] .scene-index{border-radius:0}
+
+/* Final fit and interaction details: these follow edition rules so that
+   narrow columns can shrink without clipping their contents. */
+:root[data-theme=light]:not([data-scene=villa]) .topbar #breadcrumb-current{color:#f8eee0}
+:root:not([data-scene=villa]) .topbar .hyb-trigger-glyph,
+:root[data-atmosphere-view=dashboard] .topbar .hyb-trigger-glyph{color:#f3e1c6}
+:root[data-theme=light]:not([data-edition]) #view-dashboard :is(.card,.glass-card,.atmo-panel){
+  background:linear-gradient(155deg,rgba(34,27,21,.95),rgba(17,13,10,.92))!important;
+}
+
+/* A real, tappable index and readable sections in Settings. */
+#view-settings .settings-nav{
+  display:flex;flex-wrap:wrap;gap:8px;min-width:0;
+}
+#view-settings .settings-nav button{
+  display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 12px;
+  border:1px solid var(--rule);border-radius:10px;background:var(--paper-raised);
+  color:var(--ink-soft);font:600 12px/1.25 var(--font-body);white-space:nowrap;
+}
+#view-settings .settings-nav button:hover,#view-settings .settings-nav button:focus-visible{
+  border-color:var(--bronze);color:var(--ink);outline-offset:2px;
+}
+#view-settings .settings-nav .icon{width:15px;height:15px;flex:none;color:var(--bronze)}
+#view-settings .settings-content{display:grid;gap:16px}
+:root #view-settings .settings-section{
+  min-width:0;margin:0;padding:22px;border:1px solid var(--rule);
+  border-radius:16px;background:var(--paper-raised);
+}
+#view-settings .settings-section-heading{
+  display:flex;align-items:flex-start;gap:12px;margin:0 0 20px;
+  text-transform:none;letter-spacing:normal;
+}
+#view-settings .settings-section-heading>div{min-width:0}
+#view-settings .settings-section-heading h3{
+  display:block;margin:0;font:400 21px/1.2 var(--font-display);letter-spacing:normal;color:var(--ink);
+}
+#view-settings .settings-section-heading p{
+  margin:5px 0 0;color:var(--ink-muted);font:400 13px/1.45 var(--font-body);
+}
+#view-settings .settings-facts{flex-direction:row;flex-wrap:wrap;gap:8px 18px;margin-top:16px;color:var(--ink-muted)}
+#view-settings .setting-toggle{position:relative;align-items:center;gap:16px}
+#view-settings .setting-toggle>span:first-child{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+#view-settings .setting-toggle strong{font-size:13px;color:var(--ink)}
+#view-settings .setting-toggle small{font-size:12px;color:var(--ink-muted)}
+#view-settings .setting-toggle input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px}
+#view-settings .setting-toggle input:checked + .switch-track{background:var(--bronze)}
+#view-settings .setting-toggle input:checked + .switch-track::after{transform:translateX(16px);background:#fff8ee}
+#view-settings .setting-toggle input:focus-visible + .switch-track{outline:2px solid var(--accent);outline-offset:3px}
+:root[data-theme=light] #view-settings :is(.briefing-settings-preview,.hyb-settings-preview){background:#f4ebdd;color:#3e3021}
+:root[data-theme=light] #view-settings :is(.briefing-settings-preview,.hyb-settings-preview) :is(p,strong){color:#493a2a}
+
+@media (max-width:1000px){
+  #view-day .overview-middle,#view-day .day-journal,
+  #view-progress .analytics-grid,#view-forecast .forecast-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:767px){
+  /* Let focus/scroll-into-view clear the fixed dock rather than land beneath it. */
+  html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+  /* HYB already has a persistent top-bar button; the second floating button
+     was covering timers and form fields above the dock. */
+  #hyb-fab{display:none}
+  #hyb-btn{min-height:44px}
+  .toast-container{
+    position:sticky;top:70px;bottom:auto;left:auto;right:auto;width:100%;max-width:none;
+    align-items:stretch;padding:8px 18px 0;
+  }
+  .toast-container:empty{display:none}
+  .toast{max-width:100%;width:100%}
+  #view-focus .focus-room-presets :is(.preset-btn,#room-custom){min-height:44px!important}
+  #view-settings .settings-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:0 0 6px}
+  #view-settings .settings-nav button{min-height:44px;flex:none}
+  #view-settings .settings-section{padding:18px}
+  #view-hyb .hyb-filter-row{width:100%;min-width:0}
+  #view-hyb .hyb-filter-right{max-width:100%;min-width:0;flex-wrap:wrap;margin-left:0}
+  #view-hyb .hyb-filter-right .segmented{max-width:100%;flex-wrap:wrap}
+  #view-hyb .hyb-search{flex:1 1 100%;min-width:0}
+  #view-hyb .hyb-row{flex-wrap:wrap}
+  #view-hyb .hyb-row-actions{flex-wrap:wrap;max-width:100%}
+}
+@media (max-width:480px){
+  #view-settings .settings-section .form-grid{grid-template-columns:minmax(0,1fr)}
+  :is(#view-day,#view-progress,#view-forecast) .card-header{flex-wrap:wrap;align-items:flex-start}
+  #view-day .priority-row{display:grid;grid-template-columns:26px 24px minmax(0,1fr);gap:8px;align-items:start}
+  #view-day .priority-row .row-actions{grid-column:3;justify-content:flex-start;flex-wrap:wrap}
+}
+:root[data-theme=light][data-scene=villa][data-atmosphere-view=workspace] .topbar #hyb-btn{
+  background:#f5eadb;border-color:#bfa98a;
+}
+:root[data-theme=light][data-scene=villa][data-atmosphere-view=workspace] .topbar :is(.hyb-trigger-glyph,.hyb-trigger-count){color:#49321c}
+/* Quiet/out-of-month days and completed entries must stay readable; distinguish
+   them with surface and strike-through rather than dimming the entire cell. */
+#view-calendar .cal-cell:is(.is-quiet,.is-outside),#view-calendar .cal-chip.is-done{opacity:1}
+:root[data-theme=light] #view-calendar .cal-cell.is-outside{background:rgba(235,226,211,.65)}
+:root[data-theme=light] #view-calendar .cal-cell-day{color:#5b4b38}
+:root[data-theme=light] #view-calendar .cal-chip-time{color:#5b4b38}
+:root[data-theme=light] #view-settings :is(.theme-option,.edition-card,.data-summary,.history-details){background:#fbf6ed;color:#3d3023}
+:root[data-theme=light] #view-settings .danger-hover{color:#8a3f2b}
+:root:not([data-theme=light]) #view-settings .danger-hover{color:#e6a78e}
+:root[data-theme=light] .toast-action{background:#eadcc9;color:#56310f}
+
+/* The recovery details belong below the summary, not beside it. Otherwise
+   their collapsed grid steals width from the copy and clips the action. */
+#view-dashboard .atmo-recovery{display:block}
+#view-dashboard .recovery-main{width:100%}
+#view-dashboard .recovery-actions{flex-wrap:wrap}
+#view-dashboard .recovery-actions .btn-primary{flex-shrink:0}
+
+/* Text on photographs has its own reliable reading surface, even if an image
+   is unusually bright, fails to load, or the visitor switches themes. */
+#view-dashboard .atmo-hero{
+  background:rgba(20,16,12,.70);border:1px solid rgba(246,236,220,.18);
+  border-radius:16px;padding:16px;
+}
+#view-dashboard .atmo-goal-banner{background:rgba(30,24,18,.95);color:#f2e8d9}
+#view-dashboard .atmo-goal-banner .text-button{color:#f2d8b1}
+:root[data-theme=light]:not([data-scene=villa]) .view-section > .scene-hero{
+  background:rgba(251,246,237,.92);border:1px solid rgba(74,56,36,.18);
+  border-radius:14px;padding-inline:16px!important;
+}
+:root[data-theme=light]:not([data-scene=villa]) .domain-tabs,
+:root[data-theme=light]:not([data-scene=villa]) #view-calendar :is(.cal-toolbar,.cal-layers){background:#f8f4ed}
+:root[data-theme=light] #view-calendar .cal-month-tag{color:#70481e;font-size:10px}
+:root:is([data-atmosphere-view=dashboard],:not([data-scene=villa])) .command-strip-label{color:#f2d8ae}
+:root:is([data-atmosphere-view=dashboard],:not([data-scene=villa])) .command-strip-meta{color:#e7dccb;opacity:1}
+:root:is([data-atmosphere-view=dashboard],:not([data-scene=villa])) .command-strip-brief{
+  color:#f7ecdd;background:rgba(25,20,15,.96);border-color:rgba(246,236,220,.3);
+}
+
+@media (max-width:767px){
+  #view-dashboard .atmo-hero{padding:12px}
+
+  /* The choices remain labelled even when they are not selected. */
+  #view-dashboard .atmo-switch button .atmo-name{display:inline}
+  #view-dashboard .atmo-switch button{min-width:0;min-height:44px;padding:0 4px;gap:4px;font-size:10px}
+  #view-dashboard .atmo-switch .atmo-dot{width:7px;height:7px}
+  #view-dashboard .atmo-intention span:not(.atmo-intention-label){white-space:normal;text-align:left;overflow-wrap:anywhere}
+  /* A metric label should wrap, not disappear at the edge of a grid cell. */
+  .metric-strip .metric-top{white-space:normal;overflow:visible;align-items:flex-start;line-height:1.35}
+  .metric-strip .metric-top .icon{flex:none;margin-top:1px}
+}
+@media (max-width:480px){
+  /* Keep the month, navigation and modes compact enough for the grid to
+     appear on a phone; layer filters remain a native horizontal strip. */
+  #view-calendar .cal-toolbar{flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+  #view-calendar .cal-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:3px;width:100%}
+  #view-calendar .cal-nav-label{order:0;flex:auto;min-width:0;text-align:center}
+  #view-calendar .cal-nav-label strong{font-size:clamp(18px,5.1vw,22px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view-calendar .cal-nav-label small{display:none}
+  #view-calendar .cal-nav .icon-btn{width:44px;height:44px}
+  #view-calendar .cal-nav [data-cal-today]{padding:0 8px}
+  #view-calendar .cal-toolbar-right{margin:0;width:100%}
+  #view-calendar .cal-toolbar-right .segmented{width:100%}
+  #view-calendar .cal-toolbar-right .segmented button{flex:1;min-width:0;min-height:44px;padding:5px 6px}
+  #view-calendar .cal-layers{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #view-calendar .cal-layer{flex:none;min-height:44px}
+}
+@media (max-width:350px){
+  .topbar #breadcrumb-current{display:none}
+}
+
+/* Solid reading surfaces keep light-theme text legible over every photograph,
+   including before a scene has loaded or when a cached image is unavailable. */
+:root[data-theme=light]:not([data-scene=villa]) .view-section .segmented{background:#f8f3ea;border-color:#d6cbbb}
+:root[data-theme=light]:not([data-scene=villa]) .view-section .segmented button{color:#4b3e30}
+:root[data-theme=light]:not([data-scene=villa]) .view-section .segmented button.seg-active{background:#e5d9c8;color:#2a2118}
+:root[data-theme=light]:not([data-scene=villa]) .view-section>.metric-strip:not(.metric-strip-sr){
+  background:#f8f3ea;border:1px solid #d6cbbb;border-radius:14px;padding:0 14px;
+}
+:root[data-theme=light]:not([data-scene=villa]) .metric-strip :is(.metric-top,.metric p,.metric strong small){color:#62503e}
+:root[data-theme=light]:not([data-scene=villa]) #view-projects .paper-workbook-figures{
+  background:#f8f3ea;border:1px solid #d6cbbb;border-radius:12px;padding:12px 14px 18px;
+}
+:root[data-theme=light]:not([data-scene=villa]) :is(#view-tasks,#view-progress) .filter-row>.meta{
+  background:#f8f3ea;color:#554432;border-radius:6px;padding:4px 8px;
+}
+:root[data-theme=light]:not([data-scene=villa]) #view-tasks .mission-footer{background:#f8f3ea;color:#554432;border-radius:8px;padding:12px}
+:root[data-theme=light]:not([data-scene=villa]) #view-schedule .schedule-toolbar{
+  background:#f8f3ea;border:1px solid #d6cbbb;border-radius:12px;padding:8px 10px;
+}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-quick-add{background:#efe2cf;border-color:#c6ae90;color:#673d16}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-chip-hint{background:#f8f3ea;border-radius:6px;padding:2px 6px;color:#554432}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-lane-picker--filter{background:#f8f3ea;border-radius:12px;padding:6px}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-lane{color:#4b3e30}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-lane.is-active{background:#e5d3bc;color:#643810}
+:root[data-theme=light]:not([data-scene=villa]) #view-hyb .hyb-group-head{background:#f8f3ea;border-radius:10px;padding:8px 10px}
+:root[data-theme=light] .hyb-kind-chip--body{color:#843412}
+:root[data-theme=light] .hyb-kind-chip--study{color:#4c398c}
+:root[data-theme=light]:not([data-scene=villa]) #view-routines>.notice,
+:root[data-theme=light]:not([data-scene=villa]) #view-forecast .forecast-advice,
+:root[data-theme=light]:not([data-scene=villa]) #view-review .review-week{background:#f8f3ea;color:#4b3e30}
+:root[data-theme=light]:not([data-scene=villa]) #view-review .review-week{border:1px solid #d6cbbb;border-radius:12px;padding:10px 12px}
+:root[data-theme=light] #view-rituals .ritual-weekstrip-day.is-perfect strong{color:#245b37}
+:root[data-theme=light] #view-rituals .ritual-weekstrip-day.is-today :is(span,strong),
+:root[data-theme=light] #view-rituals .ritual-shelf-row strong{color:#704311}
+
+/* The fixed dark header and the light settings header need different inks. */
+:root:is([data-atmosphere-view=dashboard],:not([data-scene=villa])) .topbar .topbar-add{background:#f3e8d8;border-color:#f3e8d8;color:#2a2118}
+:root:is([data-atmosphere-view=dashboard],:not([data-scene=villa])) .topbar .topbar-add *{color:inherit}
+:root[data-theme=light][data-scene=villa][data-atmosphere-view=workspace] .command-strip-label{color:#704311}
+:root[data-theme=light][data-scene=villa][data-atmosphere-view=workspace] .command-strip-meta{color:#5b4a38;opacity:1}
+
+/* A quiet day remains visible in the heatmap; the data table supplies detail. */
+#view-progress .heat-cell.level-0{background:rgba(240,229,211,.14)}
+:root[data-theme=light] #view-progress .heat-cell.level-0,
+:root[data-theme=light] #view-progress .heatmap-legend i:nth-of-type(1){background:#d2c7b8}
+:root[data-theme=light] #view-progress .heat-cell.level-1,
+:root[data-theme=light] #view-progress .heatmap-legend i:nth-of-type(2){background:#d9b993}
+:root[data-theme=light] #view-progress .heat-cell.level-2,
+:root[data-theme=light] #view-progress .heatmap-legend i:nth-of-type(3){background:#b9824d}
+:root[data-theme=light] #view-progress .heat-cell.level-3,
+:root[data-theme=light] #view-progress .heatmap-legend i:nth-of-type(4){background:#805021}
+#view-progress .goal-progress-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(45px,80px) auto;text-align:left}
+#view-progress .goal-progress-row>span{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+#view-progress .goal-progress-row>span small{color:var(--ink-muted);font-size:11px}

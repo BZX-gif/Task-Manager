@@ -40,7 +40,7 @@ const APP_VERSION='6.0'
  */
 function completeOnboarding(){
   if(state?.onboarding?.seen)return
-  commit((draft)=>{draft.onboarding={...(draft.onboarding||{}),seen:true}},{silent:true})
+  commit((draft)=>{draft.onboarding={...(draft.onboarding||{}),seen:true}},{silent:true,immediate:true})
 }
 function refreshAll(){refreshStreakWidget();refreshFocusChip();refreshCommandStrip();refreshHybTriggers();refreshCurrentView()}
 function streakInfo(){const result=streak();return{...result,recent:result.recent.map((day)=>({...day,status:dayStatus(state,day.dateKey).status}))}}

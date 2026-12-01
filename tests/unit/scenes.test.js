@@ -81,7 +81,7 @@ test('the shell selects and preloads the room before the first paint', () => {
   const head = shell.slice(shell.indexOf('<head>'), shell.indexOf('</head>'))
   assert.match(head, /dataset\.scene=/, 'the room is on the root element before CSS paints')
   assert.match(head, /SCENE=\{/, 'the route-to-room map is in the inline bootstrap')
-  assert.match(head, /penthouse-sunrise-sm\.webp/, 'the sunrise penthouse is preloaded')
+  assert.match(head, /morning-desk-sm\.webp/, 'the morning desk is preloaded')
   assert.match(head, /private-study-night-sm\.webp/, 'the night study is preloaded')
   assert.doesNotMatch(head, /fonts\.(googleapis|gstatic)\.com/, 'no remote type')
   const links = [...shell.matchAll(/href="\/static\/([\w-]+)\.css"/g)].map((m) => m[1])

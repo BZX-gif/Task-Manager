@@ -26,7 +26,7 @@ export function renderForecast() {
   section.innerHTML = `
     ${pageHeading(
       'LOOKING AHEAD',
-      'The next two weeks, honestly.',
+      horizon === 7 ? 'The next week, honestly.' : horizon === 14 ? 'The next two weeks, honestly.' : 'The next 30 days, honestly.',
       'Everything already promised — timetable, missions, and the work you have not placed yet. Rest blocks are not counted.',
       `<button class="btn-ghost" data-forecast-plan>${icon('calendar')}Plan today</button>`,
     )}
@@ -82,13 +82,13 @@ export function renderForecast() {
       <div class="forecast-days">
         ${forecast.days
           .map(
-            (row) => `<button class="forecast-day forecast-day--${row.status} ${row.isToday ? 'is-today' : ''}" data-forecast-day="${row.key}" aria-label="${row.key}: ${formatDuration(row.plannedMinutes)} committed${row.hybMinutes ? `, ${formatDuration(row.hybMinutes)} of HYB plans unplaced` : ''}, ${LOAD_LABELS[row.status]}">
+            (row) => `<button class="forecast-day forecast-day--${row.status} ${row.isToday ? 'is-today' : ''}" data-forecast-day="${row.key}" aria-describedby="forecast-description-${row.key}">
               <span class="forecast-day-head"><span class="forecast-day-name">${row.isToday ? 'Today' : row.weekday}</span><span class="forecast-day-num">${row.dayOfMonth}</span></span>
-              <span class="forecast-day-bar"><i style="width:${Math.min(100, row.loadPct)}%"></i></span>
+              <span class="forecast-day-bar" aria-hidden="true"><i style="width:${Math.min(100, row.loadPct)}%"></i></span>
               <span class="forecast-day-meta">${icon(STATUS_ICON[row.status])}${row.plannedMinutes ? formatDuration(row.plannedMinutes) : 'Free'}</span>
               ${row.hybCount ? `<span class="forecast-day-hyb">${icon('bolt')}${formatDuration(row.hybMinutes)} HYB</span>` : ''}
               ${row.conflictCount ? `<span class="forecast-day-flag">${row.conflictCount} clash${row.conflictCount === 1 ? '' : 'es'}</span>` : ''}
-            </button>`,
+            </button><span class="sr-only" id="forecast-description-${row.key}">${row.key}: ${formatDuration(row.plannedMinutes)} committed${row.hybMinutes ? `, ${formatDuration(row.hybMinutes)} of HYB plans unplaced` : ''}, ${LOAD_LABELS[row.status]}.</span>`,
           )
           .join('')}
       </div>
