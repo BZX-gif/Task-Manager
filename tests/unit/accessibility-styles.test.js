@@ -38,7 +38,7 @@ test('the dark photo dashboard keeps dark ink on its light primary actions', () 
 test('dialog instructions and validation feedback have readable surfaces', () => {
   assert.match(worlds, /#modal-root\s+\.modal-box\s+\.form-hint\s*\{[^}]*color:\s*var\(--ink-muted\)/)
   assert.match(worlds, /:root\[data-theme=light\]\s+#modal-root\s+:is\(\.form-section,\.capture-preview\)\s*\{[^}]*background:\s*var\(--bg\)/)
-  assert.match(worlds, /\.ritual-preview\.is-empty\s*\{[^}]*color:\s*var\(--ink-muted\)/)
+  assert.match(worlds, /\.ritual-empty p\s*\{[^}]*color:\s*var\(--ink-muted\)/, 'the rituals empty state is readable')
   assert.match(style, /\.form-feedback\s*\{[^}]*background:\s*var\(--surface-sunken\);color:\s*var\(--text\)/)
   assert.match(style, /\.hyb-lockup-copy\s+small\s*\{[^}]*color:\s*var\(--muted\)/)
   assert.match(style, /\.hyb-quick-field\s*\{[^}]*grid-template-columns:\s*minmax\(0,1fr\) auto/)
