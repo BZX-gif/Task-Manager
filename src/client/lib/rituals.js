@@ -267,6 +267,43 @@ export function ritualDay(ritualsState, dayKey, rituals = activeRituals(ritualsS
 }
 
 /**
+ * The check-in streak: consecutive days on which *at least one* rule was
+ * ticked. This is the headline number on the page — showing up is the
+ * achievement, and a day with no rules written yet cannot break a run.
+ *
+ * Today stays open in exactly the same way as a per-rule streak: an unchecked
+ * today does not end the run until the day is over.
+ *
+ * @returns {{current:number, best:number}}
+ */
+export function checkInStreak(ritualsState, todayKey, { days = 400 } = {}) {
+  const rituals = activeRituals(ritualsState)
+  const log = ritualsState?.log || {}
+  if (!rituals.length) return { current: 0, best: 0 }
+  const anyOn = (day) => rituals.some((ritual) => !!(log[day] && log[day][ritual.id]))
+
+  let current = 0
+  let cursor = anyOn(todayKey) ? todayKey : addDays(todayKey, -1)
+  for (let i = 0; i < days; i++) {
+    if (!anyOn(cursor)) break
+    current++
+    cursor = addDays(cursor, -1)
+  }
+
+  let best = 0
+  let run = 0
+  for (let day = addDays(todayKey, -(days - 1)); day <= todayKey; day = addDays(day, 1)) {
+    if (anyOn(day)) {
+      run++
+      if (run > best) best = run
+    } else {
+      run = 0
+    }
+  }
+  return { current, best: Math.max(best, current) }
+}
+
+/**
  * The day-by-day ledger for one ritual (newest day last), used by its detail
  * sheet: a row per day with whether it was asked for and whether it was kept.
  */

@@ -15,6 +15,7 @@ import {
   RITUAL_TONES,
   RITUAL_SUGGESTIONS,
   activeRituals,
+  checkInStreak,
   daysForPreset,
   isTicked,
   makeRitual,
@@ -142,6 +143,31 @@ test('days before a rule was written are not judged', () => {
   assert.equal(streak.current, 1, 'the 9th is kept; today is still open')
   assert.equal(streak.total, 2, 'only the ninth and tenth of May are due days')
   assert.equal(streak.rate, 50, 'a rule is never judged before it exists')
+})
+
+test('the check-in streak counts days you showed up, and today stays open', () => {
+  const today = '2026-05-10'
+  const a = rule('a')
+  const b = rule('b')
+  const log = {
+    '2026-05-06': { a: true },
+    '2026-05-07': { b: true },
+    '2026-05-08': { a: true, b: true },
+    '2026-05-09': { a: true },
+  }
+  assert.deepEqual(checkInStreak(store([a, b], log), today), { current: 4, best: 4 }, 'four days in a row with at least one check')
+  log[today] = { b: true }
+  assert.deepEqual(checkInStreak(store([a, b], log), today), { current: 5, best: 5 }, 'checking today extends the same run')
+})
+
+test('a check on a rest day still counts as showing up', () => {
+  const today = '2026-05-11' // Monday — not one of the rule's days
+  const gym = rule('g', { days: [0, 2] })
+  const log = { '2026-05-08': { g: true }, '2026-05-09': { g: true }, '2026-05-10': { g: true } }
+  const streak = checkInStreak(store([gym], log), today)
+  assert.equal(streak.current, 3, 'the page counts any kept day, not only the rule’s due days')
+  assert.equal(streak.best, 3)
+  assert.deepEqual(checkInStreak(store([], {}), today), { current: 0, best: 0 }, 'no rules means no invented streak')
 })
 
 test('the day ledger reports what was asked and what was kept', () => {

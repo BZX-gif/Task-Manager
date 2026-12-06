@@ -136,7 +136,7 @@ function seedRitualDemo(){
     {id:'rd1',title:'Talk less',note:'Count to three before replying',tone:'speech',days:[0,1,2,3,4,5,6],ago:14,run:9},
     {id:'rd2',title:'Brush my teeth twice',tone:'body',days:[0,1,2,3,4,5,6],ago:11,run:6},
     {id:'rd3',title:'No phone for the first hour',note:'The morning belongs to me',tone:'mind',days:[0,1,2,3,4,5,6],ago:8,run:4},
-    {id:'rd4',title:'One deep-work hour',tone:'work',days:[0,1,2,3,4],ago:6,run:3},
+    {id:'rd4',title:'One deep-work hour',tone:'work',days:[0,1,2,3,4,5,6],ago:6,run:3},
     {id:'rd5',title:'Walk after dinner',tone:'body',days:[0,1,2,3,4,5,6],ago:3,run:0},
   ]
   commit((draft)=>{
